@@ -1,0 +1,384 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "root",
+      "type": "root",
+      "name": "You"
+    },
+    {
+      "id": "aim",
+      "type": "branch",
+      "name": "Aim",
+      "feeds": "t-disc"
+    },
+    {
+      "id": "rl",
+      "type": "branch",
+      "name": "RL",
+      "feeds": "t-disc"
+    },
+    {
+      "id": "content",
+      "type": "branch",
+      "name": "Content",
+      "feeds": "t-dec"
+    },
+    {
+      "id": "body",
+      "type": "branch",
+      "name": "Body",
+      "feeds": "t-disc"
+    },
+    {
+      "id": "mind",
+      "type": "branch",
+      "name": "Mind",
+      "feeds": "t-brain"
+    },
+    {
+      "id": "t-disc",
+      "type": "trait",
+      "name": "Disciplined",
+      "due": "2027-06-30",
+      "note": ""
+    },
+    {
+      "id": "t-dec",
+      "type": "trait",
+      "name": "Decisive",
+      "due": "2027-12-31",
+      "note": "Make a decision and do it."
+    },
+    {
+      "id": "t-brain",
+      "type": "trait",
+      "name": "Re-worked brain",
+      "due": "2030-12-31",
+      "note": "Focused on the big picture, able to go next, less tilted."
+    },
+    {
+      "id": "goal",
+      "type": "goal",
+      "name": "Streamer of the Year",
+      "due": "2030-12-31",
+      "note": "Content full time, small team, you are creative lead. You made it to the starting line."
+    },
+    {
+      "id": "s-aimlabs",
+      "type": "skill",
+      "parent": "aim",
+      "name": "Aim Labs",
+      "period": "day",
+      "unit": "min",
+      "target": 20,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-oki",
+      "type": "skill",
+      "parent": "aim",
+      "name": "OkiAimix",
+      "period": "day",
+      "unit": "min",
+      "target": 15,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-valdm",
+      "type": "skill",
+      "parent": "aim",
+      "name": "Valorant deathmatches",
+      "period": "day",
+      "unit": "count",
+      "target": 2,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-dribble",
+      "type": "skill",
+      "parent": "rl",
+      "name": "Dribbling + flick",
+      "period": "day",
+      "unit": "min",
+      "target": 10,
+      "start": "2026-11-25",
+      "end": "2027-03-31",
+      "rotation": []
+    },
+    {
+      "id": "s-mech",
+      "type": "skill",
+      "parent": "rl",
+      "name": "Shooting and mech training",
+      "period": "day",
+      "unit": "min",
+      "target": 20,
+      "start": "2026-11-25",
+      "end": "2027-03-31",
+      "rotation": [
+        "Shooting",
+        "Mech"
+      ]
+    },
+    {
+      "id": "s-ones",
+      "type": "skill",
+      "parent": "rl",
+      "name": "1s",
+      "period": "day",
+      "unit": "count",
+      "target": 3,
+      "start": "2026-12-15",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-script",
+      "type": "skill",
+      "parent": "content",
+      "name": "Scripting",
+      "period": "day",
+      "unit": "min",
+      "target": 30,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-record",
+      "type": "skill",
+      "parent": "content",
+      "name": "Recording",
+      "period": "day",
+      "unit": "min",
+      "target": 30,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-edit",
+      "type": "skill",
+      "parent": "content",
+      "name": "Editing",
+      "period": "day",
+      "unit": "min",
+      "target": 30,
+      "start": "2026-12-04",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-stream",
+      "type": "skill",
+      "parent": "content",
+      "name": "Streaming",
+      "period": "week",
+      "unit": "done",
+      "target": 5,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-pop",
+      "type": "skill",
+      "parent": "content",
+      "name": "Pop reset tutorial",
+      "period": "day",
+      "unit": "min",
+      "target": 20,
+      "start": "2026-11-23",
+      "end": "2026-12-20",
+      "rotation": []
+    },
+    {
+      "id": "s-achilles",
+      "type": "skill",
+      "parent": "body",
+      "name": "Achilles PT",
+      "period": "week",
+      "unit": "done",
+      "target": 5,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-hip",
+      "type": "skill",
+      "parent": "body",
+      "name": "Hip PT",
+      "period": "week",
+      "unit": "done",
+      "target": 3,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-eye",
+      "type": "skill",
+      "parent": "body",
+      "name": "Eye training",
+      "period": "week",
+      "unit": "done",
+      "target": 3,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-push",
+      "type": "skill",
+      "parent": "body",
+      "name": "Pushups",
+      "period": "day",
+      "unit": "count",
+      "target": 30,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-walk",
+      "type": "skill",
+      "parent": "body",
+      "name": "Walking",
+      "period": "day",
+      "unit": "min",
+      "target": 30,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-compass",
+      "type": "skill",
+      "parent": "mind",
+      "name": "Read the compass",
+      "period": "day",
+      "unit": "done",
+      "target": 1,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-breaks",
+      "type": "skill",
+      "parent": "mind",
+      "name": "Take breaks on purpose",
+      "period": "day",
+      "unit": "count",
+      "target": 3,
+      "start": "",
+      "end": "",
+      "rotation": []
+    },
+    {
+      "id": "s-next",
+      "type": "skill",
+      "parent": "mind",
+      "name": "Go next after a bad game",
+      "period": "day",
+      "unit": "count",
+      "target": 3,
+      "start": "",
+      "end": "",
+      "rotation": []
+    }
+  ],
+  "logs": {
+    "2026-11-29": {
+      "energy": 5,
+      "v": {}
+    },
+    "2026-11-28": {
+      "energy": 3,
+      "v": {
+        "s-aimlabs": 20,
+        "s-valdm": 2,
+        "s-stream": 1,
+        "s-script": 5,
+        "s-pop": 5,
+        "s-achilles": 1,
+        "s-hip": 1,
+        "s-eye": 1,
+        "s-push": 30,
+        "s-breaks": 1,
+        "s-next": 3
+      }
+    },
+    "2026-11-27": {
+      "energy": null,
+      "v": {
+        "s-dribble": 10,
+        "s-mech": 15,
+        "s-script": 20,
+        "s-stream": 1
+      }
+    },
+    "2026-11-23": {
+      "energy": null,
+      "v": {
+        "s-stream": 1,
+        "s-pop": 10,
+        "s-achilles": 1,
+        "s-hip": 1,
+        "s-eye": 1,
+        "s-push": 20,
+        "s-compass": 1,
+        "s-breaks": 2,
+        "s-next": 2
+      }
+    },
+    "2026-11-25": {
+      "energy": null,
+      "v": {
+        "s-stream": 1,
+        "s-dribble": 10,
+        "s-mech": 10,
+        "s-script": 10,
+        "s-pop": 10,
+        "s-compass": 1,
+        "s-push": 30,
+        "s-valdm": 2,
+        "s-oki": 15,
+        "s-aimlabs": 20,
+        "s-achilles": 1
+      }
+    },
+    "2026-11-24": {
+      "energy": null,
+      "v": {
+        "s-achilles": 1
+      }
+    },
+    "2026-11-26": {
+      "energy": null,
+      "v": {
+        "s-achilles": 1,
+        "s-hip": 1,
+        "s-eye": 1,
+        "s-aimlabs": 10,
+        "s-oki": 5
+      }
+    }
+  },
+  "notes": {
+    "eoy2030": "Content full time, small team, you're creative lead.",
+    "eoy2027": "YouTube is the main channel and the funnel works. QuestBound shipped.",
+    "q2-2027": "YouTube posting consistently, walking, gym restarted.",
+    "q4-2026": "Finish the inputs phase. Dec 1 rank check and editor decision."
+  },
+  "compass": "Before you read it, picture yourself looking at your skill tree. These are your stats, and you're someone who does all of these things. Over time you morph into the person you have to be.\n\nYou chose this. You sacrificed everything for this. Do not let it be in vain.\nIf you haven't made it, you haven't made it yet. It's yet, it's always yet.",
+  "savedAt": 1795961893151
+}

@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Tree</title>
+
+<!--
+  SKILL TREE — one file, no dependencies. Host it anywhere (GitHub Pages: name it index.html).
+
+  QUICK EDIT GUIDE (all in the <script> at the bottom):
+    START          the run's start date; every level percentage is measured from here
+    LEVELS         the time-box boxes (EOY 2030 ... this week)
+    seedState()    the starting tree. Only used the first time (or after "Reset" in DevTools:
+                   localStorage.removeItem('skilltree.v1')).
+    XP rules       XP_PER_NODE_DAY and xpAt() control how fast you level up.
+  Data lives in localStorage under 'skilltree.v1'. Use Export/Import for backups.
+-->
+
+<style>
+/* ===================== THEME =====================
+   Neutral default colors. Only the progress bars use baby pink (#F8C8DC).
+   Theme = Auto (follows the OS) / Light / Dark, switched by the button in the header. */
+:root{
+  color-scheme: light;
+  --bg:#ffffff; --fg:#111114; --muted:#6b6b76; --card:#f5f5f7;
+  --line:#d4d4da; --edge:#b0b0ba; --track:#e6e6ea; --btn:#ebebef;
+  --pink:#F8C8DC; --pinkEdge:#d98aae;
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --card:#1b1b1f;
+  --line:#34343c; --edge:#4c4c58; --track:#2a2a31; --btn:#2a2a31;
+  --pinkEdge:#c98aa6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --card:#1b1b1f;
+    --line:#34343c; --edge:#4c4c58; --track:#2a2a31; --btn:#2a2a31;
+    --pinkEdge:#c98aa6;
+  }
+}
+
+/* ===================== BASE ===================== */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3{margin:0}
+.muted{color:var(--muted)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--btn);border:1px solid var(--line);border-radius:8px;
+  padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--edge)}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+
+/* ===================== LAYOUT =====================
+   Narrow screens: compass, today, levels, tree (daily action first).
+   Wide screens: levels + tree on the left, today on the right. */
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;
+  gap:10px;max-width:1200px;margin:0 auto;padding:16px 16px 0}
+.top h1{font-size:22px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.layout{display:grid;gap:16px;max-width:1200px;margin:0 auto;padding:16px;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"compass" "today" "levels" "tree"}
+@media (min-width:1000px){
+  .layout{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;
+    grid-template-areas:"compass compass" "levels today" "tree today"}
+}
+#compassBox{grid-area:compass}
+#today{grid-area:today}
+#levels{grid-area:levels}
+#treeBox{grid-area:tree}
+#compassBox summary{cursor:pointer;font-weight:600}
+#compass{width:100%;margin-top:8px;resize:vertical;line-height:1.5}
+.sec-title{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+
+/* ===================== PROGRESS BARS (baby pink) ===================== */
+.bar{flex:1;height:12px;background:var(--track);border:1px solid var(--line);
+  border-radius:99px;overflow:hidden;min-width:40px}
+.bar>i{display:block;height:100%;background:var(--pink);border-radius:99px;
+  box-shadow:inset 0 0 0 1px var(--pinkEdge)}
+.bar.thin{height:6px}
+.barrow{display:flex;align-items:center;gap:8px}
+.pct{font-variant-numeric:tabular-nums;font-weight:600;min-width:46px;text-align:right}
+
+/* ===================== TIME LEVELS ===================== */
+.levels-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.level .lh{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;align-items:baseline}
+.level .note{width:100%;margin-top:8px;font-size:13px}
+
+/* ===================== TREE ===================== */
+.tree-wrap{position:relative;padding:4px 0}
+.edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.edges path{fill:none;stroke:var(--edge);stroke-width:2}
+.edges path.lit{stroke:var(--pinkEdge);stroke-width:3}
+.tree-rows{position:relative;display:flex;flex-direction:column;gap:56px}
+.trow{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
+.node{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;
+  text-align:center;cursor:pointer;min-width:110px}
+.node:hover,.node:focus-visible{border-color:var(--edge);outline:none}
+.node.lit{border-color:var(--pinkEdge);box-shadow:0 0 0 1px var(--pinkEdge)}
+.node.branch{flex:1 1 118px;max-width:170px}
+.node.trait{flex:1 1 150px;max-width:230px}
+.node.goal{min-width:230px;padding:12px 16px}
+.node .nname{font-weight:700}
+.node .nlvl{font-size:12px;color:var(--muted);margin:2px 0 6px}
+.node .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.pips{margin-top:6px;line-height:1}
+.pip{display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid var(--edge);margin:0 2px}
+.pip.on{background:var(--pink);border-color:var(--pinkEdge)}
+.pip.lock{opacity:.3}
+.tree-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+/* ===================== TODAY ===================== */
+.datebar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.datebar .grow{flex:1}
+.datebar h2{font-size:18px}
+.energy{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}
+.energy button{flex:1 1 28px;padding:6px 0;text-align:center}
+.sel{background:var(--pink)!important;color:#111!important;border-color:var(--pinkEdge)!important}
+.hist{display:flex;gap:3px;height:34px;align-items:flex-end}
+.hbar{flex:1;height:100%;display:flex;align-items:flex-end}
+.hbar i{display:block;width:100%;background:var(--pink);border-radius:3px 3px 0 0}
+.hbar i.empty{background:var(--track)}
+.group{margin-top:14px}
+.group h3{display:flex;align-items:center;gap:8px;font-size:16px;margin-bottom:2px}
+.group h3 .lv{font-size:12px;color:var(--muted);font-weight:400}
+.group h3 .sp{flex:1}
+.skill{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;
+  padding:10px 4px;border-top:1px solid var(--line)}
+.skill.closed{opacity:.62}
+.skill.locked{opacity:.5}
+.sk-name{font-weight:600}
+.sk-meta{font-size:12px;color:var(--muted);margin:2px 0 4px}
+.chip{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;
+  padding:0 7px;margin-left:6px;font-weight:400;color:var(--muted)}
+.sk-ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.num{width:64px;text-align:center}
+.tick{width:36px;height:36px;border-radius:50%;border:2px solid var(--edge);padding:0;
+  display:grid;place-items:center;font-size:16px;background:transparent}
+.tick.done{background:var(--pink);border-color:var(--pinkEdge);color:#111;cursor:default}
+.linkbtn{background:none;border:none;padding:2px 4px;text-decoration:underline;color:var(--muted);font-size:12px}
+.ramp{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* ===================== DIALOG + TOAST + BANNER ===================== */
+dialog{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;
+  padding:16px;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.fld{display:flex;flex-direction:column;gap:3px;margin:10px 0;font-size:13px;color:var(--muted)}
+.fld input,.fld select,.fld textarea{color:var(--fg);font-size:15px}
+.fld[hidden]{display:none}
+.dlg-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.dlg-btns .danger{margin-right:auto;color:#d33}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;transition:.25s;max-width:90vw;z-index:20}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#banner{background:#fde68a;color:#111;padding:8px 16px;text-align:center}
+</style>
+</head>
+
+<body>
+<div id="banner" hidden></div>
+
+<header class="top">
+  <div>
+    <h1>Skill Tree</h1>
+    <div class="muted" id="tagline"></div>
+    <div class="muted" id="fileStatus"></div>
+  </div>
+  <div class="actions">
+    <button id="fileBtn" data-action="linkfile" hidden>Link save file</button>
+    <button data-action="theme" id="themeBtn">Theme: Auto</button>
+    <button data-action="export">Export</button>
+    <button data-action="import">Import</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- The daily compass: free text, saved as you type. -->
+  <details id="compassBox" class="card" open>
+    <summary>Compass</summary>
+    <textarea id="compass" rows="7" aria-label="Daily compass"></textarea>
+  </details>
+
+  <section id="today" class="card"></section>
+
+  <section id="levels">
+    <h2 class="sec-title">Levels</h2>
+    <div class="levels-grid" id="levelsGrid"></div>
+  </section>
+
+  <section id="treeBox" class="card">
+    <h2 class="sec-title">Skill tree <span style="text-transform:none;letter-spacing:0">(tap a node to edit)</span></h2>
+    <div class="tree-wrap" id="treeWrap">
+      <svg class="edges" id="edges" preserveAspectRatio="none"></svg>
+      <div class="tree-rows" id="treeRows"></div>
+    </div>
+    <div class="tree-tools">
+      <button data-action="newbranch">+ Branch</button>
+      <button data-action="newtrait">+ Trait</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="editor"><form id="editorForm" method="dialog"></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   CONFIG — safe to edit
+   ===================================================================== */
+const STORAGE_KEY = 'skilltree.v1';
+const THEME_KEY   = 'skilltree.theme';
+const START       = '2026-10-08';   // run start; percentages count completed days since this date
+const XP_PER_NODE_DAY = 10;         // XP for fully closing a node on a day (partial progress = partial XP)
+
+// Time-box levels, top to bottom. Fixed ones have an `end`; month/week are computed from today.
+const LEVELS = [
+  { id:'eoy2030', label:'EOY 2030',        end:'2030-12-31' },
+  { id:'eoy2027', label:'EOY 2027',        end:'2027-12-31' },
+  { id:'q2-2027', label:'End of Q2 2027',  end:'2027-06-30' },
+  { id:'q4-2026', label:'Q4 and EOY 2026', end:'2026-12-31' },
+  { id:'month',   label:'This month',      span:'month' },
+  { id:'week',    label:'This week',       span:'week'  },   // weeks run Monday–Sunday
+];
+
+// XP needed to REACH level L (L1 = 100, L2 = 300, L3 = 600 ...). Raise 50 to level slower.
+const xpAt = L => 50 * L * (L + 1);
+
+/* =====================================================================
+   SMALL HELPERS
+   ===================================================================== */
+const $   = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// Dates are 'YYYY-MM-DD' strings. We convert to whole-day numbers (UTC) so DST never shifts a day.
+const DAY = 86400000;
+const toIdx   = s => { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / DAY); };
+const fromIdx = i => new Date(i * DAY).toISOString().slice(0, 10);
+const todayStr = () => { const n = new Date(); return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`; };
+const weekStart = i => i - ((new Date(i * DAY).getUTCDay() + 6) % 7);          // Monday of that week
+const nice = s => new Date(s + 'T12:00:00Z').toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric', timeZone:'UTC' });
+const daysLeft = n => `${n.toLocaleString()} day${n === 1 ? '' : 's'} left`;
+
+// Progress of a date range as of today. Only COMPLETED days count (today is not done yet),
+// and "days left" includes today.
+function span(startIdx, endIdx, todayIdx) {
+  const total = endIdx - startIdx + 1;
+  const done  = clamp(todayIdx - startIdx, 0, total);
+  return { total, done, pct: done / total * 100, left: Math.max(0, endIdx - todayIdx + 1) };
+}
+
+/* =====================================================================
+   DATA MODEL
+   state = { version, nodes:[...], logs:{ 'YYYY-MM-DD': { energy, v:{ nodeId: number } } }, notes:{}, compass }
+   Node types:
+     root   { id, type, name }
+     branch { id, type, name, feeds: traitId|null, bankedXp }
+     trait  { id, type, name, due, note }
+     goal   { id, type, name, due, note }
+     skill  { id, type, name, parent: branchId,
+              period: 'day'|'week',      day = daily target, week = sessions per week (x/N)
+              unit:   'done'|'min'|'count',
+              target: number,            a CEILING, not a floor
+              start, end: optional dates (start locks it; start+end shows a "ramp" bar),
+              rotation: [] optional, alternates a label each logged day (e.g. Shooting / Mech) }
+   ===================================================================== */
+function seedState() {
+  const sk = (id, parent, name, o = {}) => ({
+    id, type:'skill', parent, name, period:'day', unit:'min', target:10, start:'', end:'', rotation:[], ...o
+  });
+  return {
+    version: 1,
+    nodes: [
+      { id:'root', type:'root', name:'You' },
+
+      { id:'aim',     type:'branch', name:'Aim',     feeds:'t-disc'  },
+      { id:'rl',      type:'branch', name:'RL',      feeds:'t-disc'  },
+      { id:'content', type:'branch', name:'Content', feeds:'t-dec'   },
+      { id:'body',    type:'branch', name:'Body',    feeds:'t-disc'  },
+      { id:'mind',    type:'branch', name:'Mind',    feeds:'t-brain' },
+
+      { id:'t-disc',  type:'trait', name:'Disciplined',     due:'2027-06-30', note:'' },
+      { id:'t-dec',   type:'trait', name:'Decisive',        due:'2027-12-31', note:'Make a decision and do it.' },
+      { id:'t-brain', type:'trait', name:'Re-worked brain', due:'2030-12-31',
+        note:'Focused on the big picture, able to go next, less tilted.' },
+
+      { id:'goal', type:'goal', name:'Streamer of the Year', due:'2030-12-31',
+        note:'Content full time, small team, you are creative lead. You made it to the starting line.' },
+
+      // Aim
+      sk('s-aimlabs',  'aim', 'Aim Labs',              { target:20 }),
+      sk('s-oki',      'aim', 'OkiAimix',              { target:15 }),
+      sk('s-valdm',    'aim', 'Valorant deathmatches', { unit:'count', target:2 }),
+      // RL (ramp Nov 25 -> Mar 31)
+      sk('s-dribble',  'rl',  'Dribbling + flick',     { target:10, start:'2026-11-25', end:'2027-03-31' }),
+      sk('s-mech',     'rl',  'Shooting and mech training', { target:20, start:'2026-11-25', end:'2027-03-31', rotation:['Shooting','Mech'] }),
+      sk('s-ones',     'rl',  '1s',                    { unit:'count', target:3, start:'2026-12-15' }),
+      // Content
+      sk('s-script',   'content', 'Scripting',         { target:30 }),
+      sk('s-record',   'content', 'Recording',         { target:30 }),
+      sk('s-edit',     'content', 'Editing',           { target:30, start:'2026-12-04' }),
+      sk('s-stream',   'content', 'Streaming',         { period:'week', unit:'done', target:5 }),
+      sk('s-pop',      'content', 'Pop reset tutorial',{ target:20, start:'2026-11-23', end:'2026-12-20' }),
+      // Body
+      sk('s-achilles', 'body', 'Achilles PT',          { period:'week', unit:'done', target:5 }),
+      sk('s-hip',      'body', 'Hip PT',               { period:'week', unit:'done', target:3 }),
+      sk('s-eye',      'body', 'Eye training',         { period:'week', unit:'done', target:3 }),
+      sk('s-push',     'body', 'Pushups',              { unit:'count', target:30 }),
+      sk('s-walk',     'body', 'Walking',              { target:30 }),
+      // Mind
+      sk('s-compass',  'mind', 'Read the compass',     { unit:'done', target:1 }),
+      sk('s-breaks',   'mind', 'Take breaks on purpose', { unit:'count', target:3 }),
+      sk('s-next',     'mind', 'Go next after a bad game', { unit:'count', target:3 }),
+    ],
+    logs: {},
+    notes: {
+      'eoy2030': 'Content full time, small team, you\'re creative lead.',
+      'eoy2027': 'YouTube is the main channel and the funnel works. QuestBound shipped.',
+      'q2-2027': 'YouTube posting consistently, walking, gym restarted.',
+      'q4-2026': 'Finish the inputs phase. Dec 1 rank check and editor decision.',
+    },
+    compass:
+`Before you read it, picture yourself looking at your skill tree. These are your stats, and you're someone who does all of these things. Over time you morph into the person you have to be.
+
+You chose this. You sacrificed everything for this. Do not let it be in vain.
+If you haven't made it, you haven't made it yet. It's yet, it's always yet.`
+  };
+}
+
+/* ---------- load / save / sanitize ---------- */
+// Clean up anything loaded from storage or an imported file so the app can't crash on bad data.
+function sanitize(s) {
+  const out = { version:1, savedAt: Number(s.savedAt) || 0, nodes:[], logs:{}, notes:{}, compass: typeof s.compass === 'string' ? s.compass : '' };
+  if (s.notes && typeof s.notes === 'object') out.notes = s.notes;
+  const seen = new Set();
+  for (const n of (Array.isArray(s.nodes) ? s.nodes : [])) {
+    if (!n || typeof n.id !== 'string' || typeof n.name !== 'string' || seen.has(n.id)) continue;
+    if (!['root','branch','trait','goal','skill'].includes(n.type)) continue;
+    seen.add(n.id); out.nodes.push({ ...n });
+  }
+  const seed = seedState();
+  for (const t of ['root', 'goal']) if (!out.nodes.some(n => n.type === t)) out.nodes.push(seed.nodes.find(n => n.type === t));
+  const branchIds = new Set(out.nodes.filter(n => n.type === 'branch').map(n => n.id));
+  out.nodes = out.nodes.filter(n => n.type !== 'skill' || branchIds.has(n.parent));
+  for (const n of out.nodes) {
+    if (n.type === 'skill') {
+      n.period = n.period === 'week' ? 'week' : 'day';
+      n.unit = ['done','min','count'].includes(n.unit) ? n.unit : 'min';
+      if (n.period === 'week') n.unit = 'done';
+      n.target = Math.max(1, Math.round(Number(n.target)) || 1);
+      n.start = typeof n.start === 'string' ? n.start : '';
+      n.end = typeof n.end === 'string' ? n.end : '';
+      n.rotation = Array.isArray(n.rotation) ? n.rotation.map(String) : [];
+    }
+    if (n.type === 'branch') n.bankedXp = Number(n.bankedXp) || 0;
+  }
+  for (const d in (s.logs || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    const src = s.logs[d] || {};
+    const day = { energy: (src.energy >= 1 && src.energy <= 10) ? Math.round(src.energy) : null, v:{} };
+    for (const id in (src.v || {})) { const x = Number(src.v[id]); if (isFinite(x) && x > 0) day.v[id] = x; }
+    out.logs[d] = day;
+  }
+  return out;
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return sanitize(JSON.parse(raw));
+  } catch (e) { /* corrupted or blocked storage: fall through to the seed */ }
+  return seedState();
+}
+
+// Write to this browser's localStorage only (no timestamp bump).
+let saveError = false;
+function persistLocal() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); saveError = false; }
+  catch (e) { saveError = true; }
+}
+
+// Every change: stamp the time, save to localStorage, and (if linked) queue a write to the save file.
+function save() {
+  state.savedAt = Date.now();
+  persistLocal();
+  scheduleFileWrite();
+  refreshBanner();
+}
+
+// Banner: a save error always shows; otherwise nudge for a backup if nothing protects the data.
+const LAST_EXPORT_KEY = 'skilltree.lastExport';
+function refreshBanner() {
+  const b = $('#banner'); let msg = '';
+  if (saveError) msg = 'Could not save to this browser (private mode or storage full). Use Export to keep your data.';
+  else if (!(fileHandle && fileOk) && Object.keys(state.logs).length >= 3) {
+    let last = 0; try { last = Number(localStorage.getItem(LAST_EXPORT_KEY)) || 0; } catch (e) {}
+    const days = last ? Math.floor((Date.now() - last) / DAY) : Infinity;
+    if (days >= 7) msg = last ? `No backup in ${days} days. Hit Export, or link a save file.`
+                              : 'No backup yet. Hit Export, or link a save file, so progress cannot be lost.';
+  }
+  b.hidden = !msg; b.textContent = msg;
+}
+
+/* =====================================================================
+   STATE + QUERIES
+   ===================================================================== */
+let state    = load();
+let viewDate = todayStr();      // the day being edited in the Today panel
+let lastToday = viewDate;
+let stats    = null;            // derived XP / levels, rebuilt on every render
+let editing  = null;            // what the editor dialog is working on
+
+const get    = id => state.nodes.find(n => n.id === id);
+const ofType = t  => state.nodes.filter(n => n.type === t);
+const kids   = id => state.nodes.filter(n => n.type === 'skill' && n.parent === id);
+const valueOf = (id, d) => (state.logs[d] && state.logs[d].v[id]) || 0;
+const tIdx = () => toIdx(todayStr());
+
+// Sum of a node's logged values over the Monday–Sunday week containing date d.
+function weekSum(n, d) {
+  const m = weekStart(toIdx(d)); let t = 0;
+  for (let i = m; i < m + 7; i++) t += valueOf(n.id, fromIdx(i));
+  return t;
+}
+
+// The CEILING for a node on a given day (the most you may log).
+// Daily nodes: the target. Weekly nodes: one session a day, and never beyond the weekly target.
+function capFor(n, d) {
+  if (n.period === 'week') {
+    const m = weekStart(toIdx(d)); let others = 0;
+    for (let i = m; i < m + 7; i++) { const ds = fromIdx(i); if (ds !== d) others += valueOf(n.id, ds); }
+    return Math.max(0, Math.min(1, n.target - others));
+  }
+  return n.target;
+}
+
+// locked = not started yet · closed = ceiling reached · open = you can still log
+function status(n, d) {
+  if (n.start && d < n.start) return { s:'locked' };
+  const v = valueOf(n.id, d), cap = capFor(n, d);
+  if (cap <= 0 && v <= 0) return { s:'closed', v:0, cap:0, weekDone:true };
+  if (v >= cap)           return { s:'closed', v, cap };
+  return { s:'open', v, cap };
+}
+
+// Alternating label (e.g. Shooting / Mech): advances by one each past day with any progress logged.
+function rotationNow(n, d) {
+  if (!n.rotation || !n.rotation.length) return '';
+  let c = 0;
+  for (const k in state.logs) if (k < d && (state.logs[k].v[n.id] || 0) > 0) c++;
+  return n.rotation[c % n.rotation.length];
+}
+
+/* ---------- XP and levels (all derived from the logs, nothing extra stored) ---------- */
+const credit = (n, v) => { const t = n.period === 'week' ? 1 : n.target; return t > 0 ? XP_PER_NODE_DAY * Math.min(1, v / t) : 0; };
+const lvlOf  = xp => Math.floor((-1 + Math.sqrt(1 + xp / 12.5)) / 2);   // inverse of xpAt
+function lvlInfo(xp) {
+  const L = lvlOf(xp), a = xpAt(L), b = xpAt(L + 1);
+  return { level:L, frac:(xp - a) / (b - a), into:xp - a, need:b - a, xp };
+}
+const fromFrac = f => { const L = Math.floor(f + 1e-9); return { level:L, frac:f - L }; };
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+
+function computeStats() {
+  const nm = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+  const branchXp = {}, totals = {};
+  for (const n of ofType('branch')) branchXp[n.id] = n.bankedXp || 0;
+  for (const d in state.logs) {
+    const v = state.logs[d].v;
+    for (const id in v) {
+      const n = nm[id]; if (!n || n.type !== 'skill') continue;
+      totals[id] = (totals[id] || 0) + v[id];
+      if (n.parent in branchXp) branchXp[n.parent] += credit(n, v[id]);
+    }
+  }
+  const info = {}, fl = i => i.level + i.frac;
+  for (const id in branchXp) info[id] = lvlInfo(branchXp[id]);
+  // A trait's level = average level of the branches that feed it. Goal = average of traits. Root = average of branches.
+  for (const t of ofType('trait'))
+    info[t.id] = fromFrac(mean(ofType('branch').filter(b => b.feeds === t.id).map(b => fl(info[b.id]))));
+  const goal = ofType('goal')[0], root = ofType('root')[0];
+  if (goal) info[goal.id] = fromFrac(mean(ofType('trait').map(t => fl(info[t.id]))));
+  if (root) info[root.id] = fromFrac(mean(Object.keys(branchXp).map(id => fl(info[id]))));
+  return { info, totals, branchXp };
+}
+const levelSnapshot = s => Object.fromEntries(Object.entries(s.info).map(([id, i]) => [id, i.level]));
+
+// "Lit" nodes = something under them was closed on the viewed day (their tree edges glow pink).
+function computeLit(d) {
+  const lit = {};
+  for (const n of ofType('skill')) { const st = status(n, d); if (st.s === 'closed' && st.v > 0) lit[n.parent] = true; }
+  for (const t of ofType('trait')) if (ofType('branch').some(b => b.feeds === t.id && lit[b.id])) lit[t.id] = true;
+  const goal = ofType('goal')[0], root = ofType('root')[0];
+  if (goal && ofType('trait').some(t => lit[t.id])) lit[goal.id] = true;
+  if (root && Object.keys(lit).length) lit[root.id] = true;
+  return lit;
+}
+
+/* =====================================================================
+   ACTIONS THAT CHANGE DATA
+   ===================================================================== */
+function ensureDay(d) {
+  if (!state.logs[d]) state.logs[d] = { energy:null, v:{} };
+  return state.logs[d];
+}
+function pruneDay(d) {
+  const day = state.logs[d];
+  if (day && day.energy == null && !Object.keys(day.v).length) delete state.logs[d];
+}
+
+// Log a value, clamped to the ceiling. Hitting the ceiling closes the node for the day.
+function setValue(id, raw) {
+  const n = get(id);
+  if (!n || viewDate > todayStr()) return;
+  const st = status(n, viewDate);
+  if (st.s === 'locked') return;
+  const cap = capFor(n, viewDate), prev = valueOf(id, viewDate);
+  let v = Math.round(Number(raw)); if (!isFinite(v) || v < 0) v = 0;
+  const hitCeiling = cap > 0 && v >= cap && prev < cap;
+  v = Math.min(v, cap);
+  const before = levelSnapshot(stats);
+  const day = ensureDay(viewDate);
+  if (v > 0) day.v[id] = v; else delete day.v[id];
+  pruneDay(viewDate);
+  save(); renderAll();
+  announce(before, hitCeiling ? (n.period === 'week' ? `${n.name}: weekly target reached.` : `${n.name}: closed for today.`) : '');
+}
+
+function setEnergy(x) {
+  if (viewDate > todayStr()) return;
+  const day = ensureDay(viewDate);
+  day.energy = day.energy === x ? null : x;
+  pruneDay(viewDate);
+  save(); renderAll();
+}
+
+// Toast the ceiling message and any level-ups since `before`.
+function announce(before, msg) {
+  const after = levelSnapshot(stats), ups = [];
+  for (const id in after) if (before[id] != null && after[id] > before[id]) ups.push(`${get(id).name} → Lv ${after[id]}`);
+  if (ups.length) toast('⬆ LEVEL UP: ' + ups.join(', '));
+  else if (msg) toast(msg);
+}
+
+/* =====================================================================
+   RENDER
+   ===================================================================== */
+const bar = (frac, cls = '') => `<div class="bar ${cls}"><i style="width:${(clamp(frac, 0, 1) * 100).toFixed(1)}%"></i></div>`;
+
+function renderAll() {
+  stats = computeStats();
+  $('#tagline').textContent = `Day ${tIdx() - toIdx(START) + 1} of the run`;
+  renderLevels(); renderTree(); renderToday();
+}
+
+/* ---------- time levels ---------- */
+function renderLevels() {
+  const ti = tIdx(), si = toIdx(START);
+  $('#levelsGrid').innerHTML = LEVELS.map(L => {
+    let s, e, label = L.label;
+    if (L.span === 'month') {
+      const [y, m] = todayStr().split('-').map(Number);
+      s = Math.max(si, toIdx(`${y}-${pad(m)}-01`));
+      e = Math.round(Date.UTC(y, m, 0) / DAY);                       // last day of this month
+      label += ' · ' + new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(undefined, { month:'long', timeZone:'UTC' });
+    } else if (L.span === 'week') {
+      const mon = weekStart(ti); s = Math.max(si, mon); e = mon + 6;
+    } else { s = si; e = toIdx(L.end); }
+    const r = span(s, e, ti);
+    return `<div class="card level">
+      <div class="lh"><b>${esc(label)}</b><span class="muted">${daysLeft(r.left)}</span></div>
+      <div class="barrow">${bar(r.pct / 100)}<span class="pct">${r.pct.toFixed(1)}%</span></div>
+      <input class="note" data-note="${L.id}" value="${esc(state.notes[L.id] || '')}" placeholder="Focus for this level…" aria-label="Focus for ${esc(label)}">
+    </div>`;
+  }).join('');
+}
+
+/* ---------- the tree (goal on top, root at the bottom) ---------- */
+function renderTree() {
+  const lit = computeLit(viewDate), I = stats.info, ti = tIdx();
+  const goal = ofType('goal')[0], root = ofType('root')[0];
+  const nodeAttrs = (n, cls) =>
+    `class="node ${cls} ${lit[n.id] ? 'lit' : ''}" data-id="${esc(n.id)}" data-action="edit" role="button" tabindex="0"`;
+  const dueLine = n => {
+    if (!n.due) return '';
+    const left = Math.max(0, toIdx(n.due) - ti + 1);
+    return `<div class="sub">${esc(nice(n.due))} · ${daysLeft(left)}</div>`;
+  };
+
+  const goalHtml = goal ? `<div ${nodeAttrs(goal, 'goal')}>
+      <div class="nname">★ ${esc(goal.name)}</div><div class="nlvl">Lv ${I[goal.id].level}</div>
+      ${bar(I[goal.id].frac, 'thin')}${dueLine(goal)}</div>` : '';
+
+  const traitsHtml = ofType('trait').map(t => `<div ${nodeAttrs(t, 'trait')}>
+      <div class="nname">${esc(t.name)}</div><div class="nlvl">Lv ${I[t.id].level}</div>
+      ${bar(I[t.id].frac, 'thin')}${dueLine(t)}</div>`).join('');
+
+  const branchesHtml = ofType('branch').map(b => {
+    const i = I[b.id];
+    const pips = kids(b.id).map(s => {
+      const st = status(s, viewDate);
+      const cls = st.s === 'locked' ? 'lock' : (st.s === 'closed' && st.v > 0 ? 'on' : '');
+      return `<span class="pip ${cls}" title="${esc(s.name)}"></span>`;
+    }).join('');
+    return `<div ${nodeAttrs(b, 'branch')}>
+      <div class="nname">${esc(b.name)}</div><div class="nlvl">Lv ${i.level}</div>
+      ${bar(i.frac, 'thin')}<div class="sub">${Math.floor(i.into)}/${i.need} XP</div>
+      <div class="pips">${pips}</div></div>`;
+  }).join('');
+
+  const rootHtml = root ? `<div ${nodeAttrs(root, 'trait')}>
+      <div class="nname">${esc(root.name)}</div><div class="nlvl">Lv ${I[root.id].level}</div>
+      ${bar(I[root.id].frac, 'thin')}</div>` : '';
+
+  $('#treeRows').innerHTML =
+    `<div class="trow">${goalHtml}</div><div class="trow">${traitsHtml}</div>` +
+    `<div class="trow">${branchesHtml}</div><div class="trow">${rootHtml}</div>`;
+  requestAnimationFrame(drawEdges);
+}
+
+// Draw the connector lines from DOM positions: root -> branches -> traits -> goal (growing upward).
+function drawEdges() {
+  const wrap = $('#treeWrap'), svg = $('#edges');
+  const box = wrap.getBoundingClientRect();
+  svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+  const els = {};
+  wrap.querySelectorAll('[data-id]').forEach(el => { els[el.dataset.id] = el; });
+  const lit = computeLit(viewDate);
+  let out = '';
+  const edge = (lowerId, upperId, isLit) => {
+    const a = els[lowerId], b = els[upperId]; if (!a || !b) return;
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const x1 = ra.left + ra.width / 2 - box.left, y1 = ra.top - box.top;       // top of lower node
+    const x2 = rb.left + rb.width / 2 - box.left, y2 = rb.bottom - box.top;    // bottom of upper node
+    const ym = (y1 + y2) / 2;
+    out += `<path class="${isLit ? 'lit' : ''}" d="M${x1} ${y1} C${x1} ${ym} ${x2} ${ym} ${x2} ${y2}"/>`;
+  };
+  const root = ofType('root')[0], goal = ofType('goal')[0];
+  for (const b of ofType('branch')) {
+    if (root) edge(root.id, b.id, lit[b.id]);
+    if (b.feeds && get(b.feeds)) edge(b.id, b.feeds, lit[b.id]);
+  }
+  if (goal) for (const t of ofType('trait')) edge(t.id, goal.id, lit[t.id]);
+  svg.innerHTML = out;
+}
+
+/* ---------- today panel ---------- */
+function skillRow(n, d, future) {
+  const st = status(n, d), ti = tIdx();
+  const wk = weekSum(n, d), tot = stats.totals[n.id] || 0, v = valueOf(n.id, d);
+  const u = n.unit === 'min' ? ' min' : '';
+  let meta, frac;
+  if (n.period === 'week')       { meta = `${wk}/${n.target} this week · ${tot} total`; frac = wk / n.target; }
+  else if (n.unit === 'done')    { meta = `${wk} this week · ${tot} total`;            frac = v; }
+  else                           { meta = `${v}/${n.target}${u} today · ${wk}${u} this week · ${tot}${u} total`; frac = v / n.target; }
+
+  let ramp = '';
+  if (n.start && n.end) {
+    const r = span(toIdx(n.start), toIdx(n.end), ti);
+    ramp = `<div class="ramp">Ramp ${r.pct.toFixed(1)}% · ${daysLeft(r.left)}</div>${bar(r.pct / 100, 'thin')}`;
+  }
+  const rot = rotationNow(n, d);
+  const chip = rot ? `<span class="chip">Block: ${esc(rot)}</span>` : '';
+  const title = `<div class="sk-name">${esc(n.name)}${chip}</div>`;
+
+  if (st.s === 'locked') {
+    const away = toIdx(n.start) - ti;
+    return `<div class="skill locked"><div>${title}${ramp}</div>
+      <div class="sk-ctl muted">${away > 0 ? `Starts ${esc(nice(n.start))} · in ${away} day${away === 1 ? '' : 's'}` : 'Not started on this day'}</div></div>`;
+  }
+  const main = `<div>${title}<div class="sk-meta">${esc(meta)}</div>${n.period === 'week' || n.unit !== 'done' ? bar(frac, 'thin') : ''}${ramp}</div>`;
+
+  if (st.s === 'closed') {
+    const label = st.weekDone ? 'Week done ✓' : 'Closed for today ✓';
+    return `<div class="skill closed">${main}<div class="sk-ctl">
+      <span class="tick done">✓</span><span class="muted" style="font-size:12px">${label}</span>
+      ${v > 0 && !future ? `<button class="linkbtn" data-action="undo" data-id="${esc(n.id)}">undo</button>` : ''}</div></div>`;
+  }
+  let ctl = '';
+  if (future) ctl = '<span class="muted">—</span>';
+  else if (n.unit === 'done') ctl = `<button class="tick" data-action="add" data-n="1" data-id="${esc(n.id)}" aria-label="Tick ${esc(n.name)}"></button>`;
+  else {
+    const quick = n.unit === 'min' ? [5, 10] : [1];
+    ctl = `<input class="num" type="number" inputmode="numeric" min="0" max="${st.cap}" value="${v}" data-num data-id="${esc(n.id)}" aria-label="${esc(n.name)} amount">
+      <span class="muted">/ ${st.cap}${u}</span>
+      ${quick.map(q => `<button data-action="add" data-n="${q}" data-id="${esc(n.id)}">+${q}</button>`).join('')}
+      <button data-action="max" data-id="${esc(n.id)}" title="Fill to the ceiling">max</button>
+      ${v > 0 ? `<button class="linkbtn" data-action="undo" data-id="${esc(n.id)}">reset</button>` : ''}`;
+  }
+  return `<div class="skill">${main}<div class="sk-ctl">${ctl}</div></div>`;
+}
+
+function renderToday() {
+  const d = viewDate, t = todayStr(), future = d > t, ti = toIdx(d);
+  const day = state.logs[d], energy = day ? day.energy : null;
+  const active = ofType('skill').filter(n => status(n, d).s !== 'locked');
+  const closed = active.filter(n => status(n, d).s === 'closed').length;
+  const dateLabel = new Date(d + 'T12:00:00Z').toLocaleDateString(undefined,
+    { weekday:'long', month:'short', day:'numeric', timeZone:'UTC' });
+
+  let hist = '';
+  for (let i = 13; i >= 0; i--) {
+    const ds = fromIdx(ti - i), e = state.logs[ds] ? state.logs[ds].energy : null;
+    hist += `<span class="hbar" title="${esc(nice(ds))}: ${e ?? '–'}"><i class="${e ? '' : 'empty'}" style="height:${e ? e * 10 : 5}%"></i></span>`;
+  }
+
+  const groups = ofType('branch').map(b => {
+    const rows = kids(b.id).map(s => skillRow(s, d, future)).join('') || '<div class="muted" style="padding:8px 4px">No skills yet.</div>';
+    return `<div class="group">
+      <h3>${esc(b.name)} <span class="lv">Lv ${stats.info[b.id].level}</span><span class="sp"></span>
+        <button data-action="newskill" data-parent="${esc(b.id)}">+ skill</button>
+        <button data-action="edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.name)}">✎</button></h3>
+      ${rows}</div>`;
+  }).join('');
+
+  $('#today').innerHTML = `
+    <div class="datebar">
+      <button data-action="prevday" aria-label="Previous day">‹</button>
+      <h2 class="grow">${esc(dateLabel)}${d === t ? ' · Today' : ''}</h2>
+      <input type="date" id="dayPick" value="${d}" max="${t}" aria-label="Pick a day">
+      <button data-action="nextday" ${d >= t ? 'disabled' : ''} aria-label="Next day">›</button>
+      ${d !== t ? '<button data-action="today">Today</button>' : ''}
+    </div>
+    ${future ? '<p class="muted">Future days are read-only.</p>' : ''}
+    <div class="muted" style="margin-top:8px">Energy (1–10)</div>
+    <div class="energy">${[1,2,3,4,5,6,7,8,9,10].map(x =>
+      `<button class="${energy === x ? 'sel' : ''}" data-action="energy" data-n="${x}" ${future ? 'disabled' : ''}>${x}</button>`).join('')}</div>
+    <div class="hist" aria-label="Energy, last 14 days">${hist}</div>
+    <div class="barrow" style="margin-top:12px">${bar(active.length ? closed / active.length : 0)}
+      <span class="muted">${closed}/${active.length} closed</span></div>
+    ${groups}`;
+}
+
+/* =====================================================================
+   EDITOR DIALOG (add / rename / delete nodes)
+   ===================================================================== */
+const field = (label, input, id = '') => `<label class="fld" ${id ? `id="${id}"` : ''}><span>${label}</span>${input}</label>`;
+
+function openEditor(id, preset) {
+  const isNew = !id;
+  const n = isNew ? { ...preset } : get(id);
+  if (!n) return;
+  editing = { id, preset };
+  const label = { root:'root', branch:'branch', trait:'trait', goal:'goal', skill:'skill' }[n.type];
+  let h = `<h2>${isNew ? 'Add' : 'Edit'} ${label}</h2>`;
+  h += field('Name', `<input id="f-name" required maxlength="60" value="${esc(n.name || '')}">`);
+
+  if (n.type === 'branch') {
+    h += field('Feeds trait', `<select id="f-feeds"><option value="">None</option>${ofType('trait').map(t =>
+      `<option value="${esc(t.id)}" ${n.feeds === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`);
+  }
+  if (n.type === 'trait' || n.type === 'goal') {
+    h += field('Due date', `<input id="f-due" type="date" value="${esc(n.due || '')}">`);
+    h += field('Note', `<textarea id="f-note" rows="3">${esc(n.note || '')}</textarea>`);
+  }
+  if (n.type === 'skill') {
+    const per = n.period || 'day', unit = n.unit || 'min';
+    h += field('Branch', `<select id="f-parent">${ofType('branch').map(b =>
+      `<option value="${esc(b.id)}" ${n.parent === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>`);
+    h += field('Repeats', `<select id="f-period"><option value="day" ${per === 'day' ? 'selected' : ''}>Daily target</option>
+      <option value="week" ${per === 'week' ? 'selected' : ''}>Weekly sessions (x/N)</option></select>`);
+    h += field('Unit', `<select id="f-unit"><option value="done" ${unit === 'done' ? 'selected' : ''}>Just tick it</option>
+      <option value="min" ${unit === 'min' ? 'selected' : ''}>Minutes</option>
+      <option value="count" ${unit === 'count' ? 'selected' : ''}>Count</option></select>`, 'row-unit');
+    h += field('<span id="tgtLabel">Daily ceiling</span>', `<input id="f-target" type="number" min="1" max="9999" value="${n.target || 10}">`, 'row-target');
+    h += field('Starts (optional, locks it until then)', `<input id="f-start" type="date" value="${esc(n.start || '')}">`);
+    h += field('Ends (optional, adds a ramp bar)', `<input id="f-end" type="date" value="${esc(n.end || '')}">`);
+    h += field('Alternate between (optional, comma separated)', `<input id="f-rot" value="${esc((n.rotation || []).join(', '))}" placeholder="Shooting, Mech">`);
+  }
+  h += `<div class="dlg-btns">
+      ${!isNew && n.type !== 'root' && n.type !== 'goal' ? '<button type="submit" value="delete" class="danger" formnovalidate>Delete</button>' : ''}
+      <button type="submit" value="cancel" formnovalidate>Cancel</button>
+      <button type="submit" value="save">Save</button></div>`;
+  $('#editorForm').innerHTML = h;
+  if (n.type === 'skill') syncSkillFields();
+  $('#editor').showModal();
+}
+
+// Weekly nodes are always "sessions"; a daily tick-only node always has a target of 1.
+function syncSkillFields() {
+  const per = $('#f-period').value, unit = $('#f-unit').value;
+  const week = per === 'week';
+  if (week) $('#f-unit').value = 'done';
+  $('#f-unit').disabled = week;
+  $('#row-unit').hidden = week;
+  $('#row-target').hidden = !week && unit === 'done';
+  $('#tgtLabel').textContent = week ? 'Sessions per week (ceiling)' : 'Daily ceiling';
+}
+
+function saveEditor() {
+  const { id, preset } = editing, isNew = !id;
+  const val = k => { const el = $('#f-' + k); return el ? el.value : ''; };
+  const name = val('name').trim();
+  if (!name) return toast('Give it a name.');
+  const type = isNew ? preset.type : get(id).type;
+  const patch = { name };
+
+  if (type === 'branch') patch.feeds = val('feeds') || null;
+  if (type === 'trait' || type === 'goal') { patch.due = val('due') || ''; patch.note = val('note'); }
+  if (type === 'skill') {
+    const period = val('period'), unit = period === 'week' ? 'done' : val('unit');
+    let target = Math.round(Number(val('target')));
+    if (!(target >= 1)) target = 1;
+    if (unit === 'done' && period === 'day') target = 1;
+    if (period === 'week') target = Math.min(target, 7);
+    const start = val('start'), end = val('end');
+    if (start && end && end < start) return toast('The end date is before the start date.');
+    Object.assign(patch, { parent: val('parent'), period, unit, target, start, end,
+      rotation: val('rot').split(',').map(s => s.trim()).filter(Boolean) });
+  }
+  if (isNew) state.nodes.push({ id: uid(), type, ...defaultsFor(type), ...patch });
+  else Object.assign(get(id), patch);
+  $('#editor').close(); save(); renderAll();
+}
+const defaultsFor = t => t === 'branch' ? { feeds:null, bankedXp:0 } : t === 'trait' ? { due:'', note:'' } : {};
+
+function deleteNode(id) {
+  const n = get(id); if (!n) return;
+  if (n.type === 'skill') {
+    if (!confirm(`Delete "${n.name}"? Its past XP stays with ${get(n.parent) ? get(n.parent).name : 'the branch'}.`)) return;
+    // Bank the XP this skill earned onto its branch, then drop its log entries.
+    let xp = 0;
+    for (const d in state.logs) if (state.logs[d].v[id]) { xp += credit(n, state.logs[d].v[id]); delete state.logs[d].v[id]; pruneDay(d); }
+    const b = get(n.parent); if (b) b.bankedXp = (b.bankedXp || 0) + xp;
+    state.nodes = state.nodes.filter(x => x.id !== id);
+  } else if (n.type === 'branch') {
+    if (!confirm(`Delete the branch "${n.name}" and all its skills? Their XP is lost.`)) return;
+    const gone = new Set([id, ...kids(id).map(s => s.id)]);
+    for (const d in state.logs) { for (const k of gone) delete state.logs[d].v[k]; pruneDay(d); }
+    state.nodes = state.nodes.filter(x => !gone.has(x.id));
+  } else if (n.type === 'trait') {
+    if (!confirm(`Delete the trait "${n.name}"? Branches that fed it will be unattached.`)) return;
+    ofType('branch').forEach(b => { if (b.feeds === id) b.feeds = null; });
+    state.nodes = state.nodes.filter(x => x.id !== id);
+  } else return;
+  $('#editor').close(); save(); renderAll();
+}
+
+/* =====================================================================
+   EXPORT / IMPORT / THEME / TOAST
+   ===================================================================== */
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `skill-tree-backup-${todayStr()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  try { localStorage.setItem(LAST_EXPORT_KEY, String(Date.now())); } catch (e) {}
+  refreshBanner();
+  toast('Backup downloaded.');
+}
+
+function importData(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(reader.result);
+      if (!obj || !Array.isArray(obj.nodes) || typeof obj.logs !== 'object') throw new Error('shape');
+      if (!confirm('Replace everything in this browser with the contents of that backup?')) return;
+      state = sanitize(obj); save();
+      $('#compass').value = state.compass;
+      renderAll(); toast('Backup imported.');
+    } catch (e) { toast('That file is not a valid skill-tree backup.'); }
+  };
+  reader.readAsText(file);
+}
+
+function applyTheme(t) {
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  else document.documentElement.removeAttribute('data-theme');
+  $('#themeBtn').textContent = 'Theme: ' + (t === 'light' ? 'Light' : t === 'dark' ? 'Dark' : 'Auto');
+}
+function cycleTheme() {
+  let cur = 'auto'; try { cur = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
+  const next = { auto:'light', light:'dark', dark:'auto' }[cur] || 'auto';
+  try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+  applyTheme(next);
+}
+
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+/* =====================================================================
+   SAVE FILE (Chrome / Edge only)
+   Link a JSON file on your computer once; after that every change autosaves to it.
+   Put it in a synced folder (OneDrive, Dropbox, iCloud Drive) and you also get an off-device backup.
+   The file handle is remembered in IndexedDB. Browsers may ask you to click "Reconnect" once per session.
+   On load, whichever copy (browser vs file) has the newer `savedAt` wins.
+   ===================================================================== */
+const FS_OK = 'showSaveFilePicker' in window;
+let fileHandle = null, fileOk = false, fileWriting = false, filePending = false, fileTimer = 0;
+
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const o = indexedDB.open('skilltree-fs', 1);
+  o.onupgradeneeded = () => o.result.createObjectStore('kv');
+  o.onerror = () => rej(o.error);
+  o.onsuccess = () => {
+    const tx = o.result.transaction('kv', mode), r = fn(tx.objectStore('kv'));
+    tx.oncomplete = () => res(r && r.result);
+    tx.onerror = () => rej(tx.error);
+  };
+});
+const validBackup = o => o && Array.isArray(o.nodes) && o.logs && typeof o.logs === 'object';
+
+function scheduleFileWrite() {
+  if (!fileHandle || !fileOk) return;
+  clearTimeout(fileTimer); fileTimer = setTimeout(writeFile, 400);     // debounce typing
+}
+async function writeFile() {
+  if (!fileHandle || !fileOk) return;
+  if (fileWriting) { filePending = true; return; }
+  fileWriting = true;
+  try {
+    const w = await fileHandle.createWritable();
+    await w.write(JSON.stringify(state, null, 2));
+    await w.close();
+  } catch (e) { fileOk = false; updateFileUi(); toast('Save file disconnected. Click "Reconnect save file".'); }
+  fileWriting = false;
+  if (filePending) { filePending = false; writeFile(); }
+}
+async function readFileState(h) {
+  try {
+    const t = await (await h.getFile()).text();
+    if (!t.trim()) return null;
+    const o = JSON.parse(t);
+    return validBackup(o) ? sanitize(o) : null;
+  } catch (e) { return null; }
+}
+function adopt(fs) {                       // replace the app state with data from the file
+  state = fs; persistLocal();
+  $('#compass').value = state.compass; renderAll();
+}
+async function syncFromFile() {            // call only once permission is granted
+  fileOk = true;
+  const fs = await readFileState(fileHandle);
+  if (fs && (fs.savedAt || 0) > (state.savedAt || 0)) { adopt(fs); toast('Loaded newer data from your save file.'); }
+  else await writeFile();
+  updateFileUi();
+}
+function updateFileUi() {
+  const b = $('#fileBtn'), s = $('#fileStatus');
+  if (!FS_OK) { b.hidden = true; s.textContent = 'File autosave needs Chrome or Edge. Use Export for backups.'; }
+  else {
+    b.hidden = false;
+    if (fileHandle && fileOk)  { b.textContent = 'Unlink'; b.dataset.action = 'unlinkfile'; s.textContent = '✓ Autosaving to ' + fileHandle.name; }
+    else if (fileHandle)       { b.textContent = 'Reconnect save file'; b.dataset.action = 'reconnectfile'; s.textContent = 'Save file ' + fileHandle.name + ' needs a click to reconnect'; }
+    else                       { b.textContent = 'Link save file'; b.dataset.action = 'linkfile'; s.textContent = ''; }
+  }
+  refreshBanner();
+}
+async function linkFile() {
+  try {
+    const h = await showSaveFilePicker({ suggestedName:'skill-tree-data.json',
+      types:[{ description:'Skill tree data', accept:{ 'application/json':['.json'] } }] });
+    if (await h.requestPermission({ mode:'readwrite' }) !== 'granted') return;
+    fileHandle = h; fileOk = true;
+    try { await idb('readwrite', s => s.put(h, 'handle')); } catch (e) {}
+    // If you picked an existing file that holds newer data, offer to load it instead of overwriting it.
+    const fs = await readFileState(h);
+    if (fs && (fs.savedAt || 0) > (state.savedAt || 0) &&
+        confirm('That file already has newer data.\nOK = load it.  Cancel = overwrite it with what is in this browser.')) {
+      adopt(fs); updateFileUi(); toast('Loaded data from ' + h.name); return;
+    }
+    await writeFile(); updateFileUi(); toast('Autosaving to ' + h.name);
+  } catch (e) { if (e && e.name !== 'AbortError') toast('Could not link a file.'); }
+}
+async function reconnectFile() {
+  try {
+    if (await fileHandle.requestPermission({ mode:'readwrite' }) === 'granted') await syncFromFile();
+    else toast('Permission not granted.');
+  } catch (e) { toast('Could not reconnect. Try unlinking and linking again.'); }
+}
+async function unlinkFile() {
+  fileHandle = null; fileOk = false;
+  try { await idb('readwrite', s => s.delete('handle')); } catch (e) {}
+  updateFileUi(); toast('Save file unlinked. Your data is still in this browser.');
+}
+async function initFile() {
+  if (FS_OK) {
+    try { fileHandle = await idb('readonly', s => s.get('handle')) || null; } catch (e) {}
+    try { if (fileHandle && await fileHandle.queryPermission({ mode:'readwrite' }) === 'granted') await syncFromFile(); } catch (e) {}
+  }
+  updateFileUi();
+  // Ask the browser not to evict this site's storage under pressure (best effort).
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+}
+
+/* =====================================================================
+   EVENTS (one delegated listener for clicks)
+   ===================================================================== */
+const shiftDay = k => { viewDate = fromIdx(Math.min(toIdx(viewDate) + k, tIdx())); renderAll(); };
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]'); if (!el) return;
+  const a = el.dataset.action, id = el.dataset.id;
+  switch (a) {
+    case 'add':     setValue(id, valueOf(id, viewDate) + Number(el.dataset.n)); break;
+    case 'max':     setValue(id, capFor(get(id), viewDate)); break;
+    case 'undo':    setValue(id, 0); break;
+    case 'energy':  setEnergy(Number(el.dataset.n)); break;
+    case 'prevday': shiftDay(-1); break;
+    case 'nextday': shiftDay(1); break;
+    case 'today':   viewDate = todayStr(); renderAll(); break;
+    case 'edit':    openEditor(id); break;
+    case 'newskill':  openEditor(null, { type:'skill', parent: el.dataset.parent, period:'day', unit:'min', target:10 }); break;
+    case 'newbranch': openEditor(null, { type:'branch', feeds:null }); break;
+    case 'newtrait':  openEditor(null, { type:'trait', due:'', note:'' }); break;
+    case 'theme':   cycleTheme(); break;
+    case 'export':  exportData(); break;
+    case 'import':  $('#importFile').click(); break;
+    case 'linkfile':      linkFile(); break;
+    case 'reconnectfile': reconnectFile(); break;
+    case 'unlinkfile':    unlinkFile(); break;
+  }
+});
+
+// Typing an amount commits on blur/Enter ("change"), so the field never loses focus mid-typing.
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches('input[data-num]')) setValue(t.dataset.id, t.value);
+  else if (t.id === 'dayPick') { if (t.value && t.value <= todayStr()) { viewDate = t.value; renderAll(); } }
+  else if (t.matches('input[data-note]')) { state.notes[t.dataset.note] = t.value; save(); }
+  else if (t.id === 'importFile') { if (t.files[0]) importData(t.files[0]); t.value = ''; }
+  else if (t.id === 'f-period' || t.id === 'f-unit') syncSkillFields();
+});
+
+// Keyboard: Enter/Space activates the div-based tree nodes.
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-action]')) { e.preventDefault(); e.target.click(); }
+});
+
+$('#editorForm').addEventListener('submit', e => {
+  const act = e.submitter && e.submitter.value;
+  if (act === 'save')   { e.preventDefault(); saveEditor(); }
+  if (act === 'delete') { e.preventDefault(); deleteNode(editing.id); }
+  // "cancel" falls through and the dialog closes by itself
+});
+
+$('#compass').addEventListener('input', e => { state.compass = e.target.value; save(); });
+
+window.addEventListener('resize', drawEdges);
+if ('ResizeObserver' in window) new ResizeObserver(drawEdges).observe($('#treeWrap'));
+
+// If the tab stays open past midnight, roll over to the new day.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { clearTimeout(fileTimer); writeFile(); return; }   // flush on tab switch/close
+  if (document.visibilityState !== 'visible') return;
+  const now = todayStr();
+  if (now !== lastToday) { if (viewDate === lastToday) viewDate = now; lastToday = now; renderAll(); }
+});
+
+/* =====================================================================
+   START
+   ===================================================================== */
+let savedTheme = 'auto'; try { savedTheme = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
+applyTheme(savedTheme);
+$('#compass').value = state.compass;
+renderAll();
+refreshBanner();
+initFile();
+})();
+</script>
+</body>
+</html>
