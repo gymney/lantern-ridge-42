@@ -112,7 +112,7 @@ input,select,textarea{background:color-mix(in srgb,var(--bg) 70%,transparent);bo
 .levels-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .level .lh{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;align-items:baseline}
 .level .note{width:100%;margin-top:8px;font-size:13px;display:block;resize:none;overflow:hidden;line-height:1.4;font-family:inherit}
-  
+
 /* ===================== TREE ===================== */
 .tree-wrap{position:relative;padding:4px 0}
 .edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -634,8 +634,8 @@ function renderLevels() {
       <div class="barrow">${bar(r.pct / 100)}<span class="pct">${r.pct.toFixed(1)}%</span></div>
       <textarea class="note" rows="1" data-note="${L.id}" placeholder="Focus for this level…" aria-label="Focus for ${esc(label)}">${esc(state.notes[L.id] || '')}</textarea>
     </div>`;
-    }).join('');
-    document.querySelectorAll('.level .note').forEach(autosize);
+  }).join('');
+  document.querySelectorAll('.level .note').forEach(autosize);
 }
 // Grow a textarea to fit its text (used by the level notes).
 const autosize = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
@@ -1088,7 +1088,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.matches('input[data-num]')) setValue(t.dataset.id, t.value);
   else if (t.id === 'dayPick') { if (t.value && t.value <= todayStr()) { viewDate = t.value; renderAll(); } }
-  else if (t.matches('[data-note]'))) { state.notes[t.dataset.note] = t.value; save(); }
+  else if (t.matches('[data-note]')) { state.notes[t.dataset.note] = t.value; save(); }
   else if (t.id === 'importFile') { if (t.files[0]) importData(t.files[0]); t.value = ''; }
   else if (t.id === 'f-period' || t.id === 'f-unit') syncSkillFields();
 });
