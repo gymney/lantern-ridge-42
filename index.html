@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <title>Skill Tree</title>
 
@@ -27,12 +29,21 @@
   --bg:#ffffff; --fg:#111114; --muted:#6b6b76; --card:#f5f5f7;
   --line:#d4d4da; --edge:#b0b0ba; --track:#e6e6ea; --btn:#ebebef;
   --pink:#F8C8DC; --pinkEdge:#d98aae;
+  --glass:color-mix(in srgb,var(--card) 72%,transparent); --danger:#d33;
+  --k-health:#bfe6d3; --k-health-i:#5aa886; --k-body:#ffd8b5; --k-body-i:#de9654; --k-mind:#dccff5; --k-mind-i:#9482cc;
+  --k-aim:#bcdcf7; --k-aim-i:#5a9ad2; --k-rl:#b5e6e6; --k-rl-i:#4daaaa; --k-content:#f8e6a0; --k-content-i:#cdb03c;
+  --k-work:#e6d6bf; --k-work-i:#a98f66; --k-rest:#dde3ea; --k-rest-i:#8b98a9; --k-other:#e8e8ee; --k-other-i:#a0a0ae;
 }
 :root[data-theme="dark"]{
   color-scheme: dark;
   --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --card:#1b1b1f;
   --line:#34343c; --edge:#4c4c58; --track:#2a2a31; --btn:#2a2a31;
   --pinkEdge:#c98aa6;
+  --glass:color-mix(in srgb,var(--card) 88%,transparent); --danger:#ff7b7b;
+  --k-health:#2c4a3e; --k-health-i:#6fc09c; --k-body:#55402d; --k-body-i:#e8a86b; --k-mind:#3d3659; --k-mind-i:#a898dd;
+  --k-aim:#2b4259; --k-aim-i:#6fb0e6; --k-rl:#29494a; --k-rl-i:#62c2c2; --k-content:#50472a; --k-content-i:#dcc14f;
+  --k-work:#4b4134; --k-work-i:#c0a57a; --k-rest:#394049; --k-rest-i:#9eabbb; --k-other:#34343c; --k-other-i:#8a8a98;
+
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -40,6 +51,11 @@
     --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --card:#1b1b1f;
     --line:#34343c; --edge:#4c4c58; --track:#2a2a31; --btn:#2a2a31;
     --pinkEdge:#c98aa6;
+    --glass:color-mix(in srgb,var(--card) 88%,transparent); --danger:#ff7b7b;
+    --k-health:#2c4a3e; --k-health-i:#6fc09c; --k-body:#55402d; --k-body-i:#e8a86b; --k-mind:#3d3659; --k-mind-i:#a898dd;
+    --k-aim:#2b4259; --k-aim-i:#6fb0e6; --k-rl:#29494a; --k-rl-i:#62c2c2; --k-content:#50472a; --k-content-i:#dcc14f;
+    --k-work:#4b4134; --k-work-i:#c0a57a; --k-rest:#394049; --k-rest-i:#9eabbb; --k-other:#34343c; --k-other-i:#8a8a98;
+
   }
 }
 
@@ -84,7 +100,6 @@ input,select,textarea{background:color-mix(in srgb,var(--bg) 70%,transparent);bo
   gap:10px;max-width:1200px;margin:0 auto;padding:16px 16px 0}
 .top h1{font-size:22px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
-#compassBox summary{cursor:pointer;font-weight:600}
 .sec-title{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
 
 /* ===================== PROGRESS BARS (baby pink) ===================== */
@@ -179,7 +194,6 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 @media (min-width:1000px){.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
 .split.top{margin-bottom:16px}
 #compass,#identity{width:100%;margin-top:8px;resize:vertical;line-height:1.5}
-#compassBox summary,#identityBox summary{cursor:pointer;font-weight:600}
 #pace{margin-bottom:10px;font-size:13px}
 .sp{flex:1}
 
@@ -237,6 +251,133 @@ label.it.done span{text-decoration:line-through;color:var(--muted)}
 .cd.td{outline:2px solid var(--pinkEdge)}
 .cd.o{opacity:.35}
 .cd.hd{min-height:0;border:0;background:none;cursor:default;text-align:center;color:var(--muted)}
+
+/* ===================== v2 UI: widgets, home, categories, mobile ===================== */
+:focus-visible{outline:2px solid var(--pinkEdge);outline-offset:2px}
+input[type=checkbox]{accent-color:var(--pinkEdge);width:18px;height:18px;flex:0 0 auto}
+::placeholder{color:var(--muted);opacity:.8}
+.card{background:var(--glass)}
+.grow{flex:1;min-width:0}
+.small{font-size:12px}
+.tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb{flex:0 0 64px;display:flex}
+.mb .bar{flex:1}
+.narrow{max-width:820px;margin:0 auto}
+.stack>*+*{margin-top:10px}
+
+/* category colors: .k-health etc. set --kf (fill) and --ki (ink/border) */
+.k-health{--kf:var(--k-health);--ki:var(--k-health-i)}
+.k-body{--kf:var(--k-body);--ki:var(--k-body-i)}
+.k-mind{--kf:var(--k-mind);--ki:var(--k-mind-i)}
+.k-aim{--kf:var(--k-aim);--ki:var(--k-aim-i)}
+.k-rl{--kf:var(--k-rl);--ki:var(--k-rl-i)}
+.k-content{--kf:var(--k-content);--ki:var(--k-content-i)}
+.k-work{--kf:var(--k-work);--ki:var(--k-work-i)}
+.k-rest{--kf:var(--k-rest);--ki:var(--k-rest-i)}
+.k-other{--kf:var(--k-other);--ki:var(--k-other-i)}
+.pill.k-rl,.pill.k-aim,.pill.k-rest{background:var(--kf);border-color:var(--ki);color:var(--fg)}
+
+/* header + data menu */
+.top{padding-top:calc(16px + env(safe-area-inset-top))}
+.top .small{font-size:12px}
+.menu{position:relative}
+.menu>summary{list-style:none;cursor:pointer;background:var(--btn);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.menu>summary::-webkit-details-marker{display:none}
+.menu-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--bg);border:1px solid var(--line);
+  border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:180px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+
+/* tabs */
+.tabs{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);padding-bottom:8px}
+.tabs button{border-radius:99px;padding:7px 14px}
+
+/* widgets: a card with a title, a one-line overview and an Expand/Collapse button */
+.wd{background:var(--glass);backdrop-filter:blur(2px);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.wd>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t b" "s s";
+  gap:3px 10px;align-items:center;padding:12px 14px;min-height:50px}
+.wd>summary::-webkit-details-marker{display:none}
+.wd-t{grid-area:t;font-weight:700;font-size:16px;min-width:0}
+.wd-s{grid-area:s;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px;min-width:0}
+.wd-s:empty{display:none}
+.wd-b{grid-area:b;border:1px solid var(--line);background:var(--btn);border-radius:8px;padding:4px 10px;font-size:12px;white-space:nowrap}
+.wd-b::before{content:"Expand ▾"}
+.wd[open]>summary .wd-b::before{content:"Collapse ▴"}
+.wd>summary:hover .wd-b{border-color:var(--edge)}
+.wd-body{padding:4px 14px 14px;border-top:1px solid var(--line)}
+.wd-body h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 4px}
+.wd-body .group h3{text-transform:none;letter-spacing:0;color:var(--fg);font-size:16px}
+.wd .wd{background:transparent;margin:8px 0 0;border-radius:12px}
+.wd .wd>summary{padding:9px 12px;min-height:44px}
+.wd .wd .wd-t{font-size:14px}
+@media (min-width:700px){
+  .wd>summary{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"t s b";gap:12px}
+  .wd .wd>summary{grid-template-columns:auto minmax(0,1fr) auto}
+}
+
+/* home */
+.strip{margin-bottom:10px}
+.strip-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.strip-date{font-size:19px;font-weight:700}
+.strip-pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill.rot{font-size:15px;padding:3px 11px}
+.strip-sub{margin-top:8px}
+.dl .fld{margin:8px 0}
+.dl .fld span{display:flex;gap:8px;align-items:baseline}
+.node.branch{border-top:4px solid var(--ki,var(--line))}
+.secv{border-top:4px solid var(--ki,var(--line));padding-top:10px}
+.sec-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sec-head h2{font-size:21px}
+.sec-head .lv{color:var(--muted)}
+.secv h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 4px}
+.secv ul{margin:4px 0;padding-left:20px}
+.daybar{margin-bottom:10px}
+.alert{border-color:var(--pinkEdge);margin-bottom:10px}
+
+/* timeline: pastel colors + key */
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.lg{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;background:transparent}
+.lg i{width:12px;height:12px;border-radius:50%;background:var(--kf);border:1.5px solid var(--ki)}
+.lg.k-rest i{border-radius:3px;background-image:repeating-linear-gradient(135deg,var(--ki) 0 2px,transparent 2px 5px)}
+.lg.off{opacity:.4;text-decoration:line-through}
+.tlms{background:var(--kf,var(--pink));border-color:var(--ki,var(--pinkEdge))}
+.tlms.done{background:var(--ki,var(--pinkEdge))}
+.tlr{background:var(--kf,var(--pink));border-color:var(--ki,var(--pinkEdge));color:var(--fg)}
+.tlr.hold{background:transparent;border-style:dashed}
+.tlev{background:var(--ki,var(--edge))}
+.tlrest{position:absolute;top:0;bottom:0;pointer-events:none;
+  background-color:color-mix(in srgb,var(--k-rest) 60%,transparent);
+  background-image:repeating-linear-gradient(135deg,var(--k-rest-i) 0 1px,transparent 1px 6px)}
+.tltoday{background:var(--danger)}
+.msrow.late .when{color:var(--danger)}
+.dlg-btns .danger{color:var(--danger)}
+
+/* dark mode touch-ups */
+:root[data-theme="dark"] #banner{background:#4a3f12;color:#fde68a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #banner{background:#4a3f12;color:#fde68a}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* mobile */
+@media (max-width:700px){
+  .lg{min-height:0;padding:3px 9px}
+  body{font-size:16px}
+  button{min-height:40px}
+  input,select,textarea{font-size:16px}
+  .num{width:72px}
+  .layout{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+  .top{padding-left:12px;padding-right:12px}
+  .tabs{position:fixed;top:auto;left:0;right:0;bottom:0;max-width:none;margin:0;z-index:15;flex-wrap:nowrap;gap:4px;
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--bg);backdrop-filter:none;border-top:1px solid var(--line)}
+  .tabs button{flex:1 1 0;min-width:0;padding:9px 0;font-size:10.5px;letter-spacing:-.1px;border-radius:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #toast{bottom:calc(78px + env(safe-area-inset-bottom))}
+  .msrow{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"c d x" "t t t" "w w w"}
+  .msrow>:nth-child(1){grid-area:c}.msrow>:nth-child(2){grid-area:d}.msrow>:nth-child(3){grid-area:t}
+  .msrow>:nth-child(4){grid-area:w}.msrow>:nth-child(5){grid-area:x}
+  .cd{min-height:56px;font-size:10px;padding:2px 3px}
+  .drow{grid-template-columns:76px 1fr}
+  .skill{grid-template-columns:minmax(0,1fr)}
+  .sk-ctl{justify-content:flex-start}
+  .menu-pop{right:auto;left:0}
+  dialog{width:94vw}
+}
 </style>
 </head>
 
@@ -247,62 +388,82 @@ label.it.done span{text-decoration:line-through;color:var(--muted)}
 <header class="top">
   <div>
     <h1>Skill Tree</h1>
-    <div class="muted" id="tagline"></div>
-    <div class="muted" id="fileStatus"></div>
+    <div class="muted small" id="tagline"></div>
+    <div class="muted small" id="fileStatus"></div>
   </div>
   <div class="actions">
-    <button id="fileBtn" data-action="linkfile" hidden>Link save file</button>
     <button data-action="theme" id="themeBtn">Theme: Auto</button>
-    <button data-action="export">Export</button>
-    <button data-action="import">Import</button>
     <input type="file" id="importFile" accept="application/json,.json" hidden>
+    <details class="menu" id="dataMenu">
+      <summary>Data ▾</summary>
+      <div class="menu-pop">
+        <button id="fileBtn" data-action="linkfile" hidden>Link save file</button>
+        <button data-action="export">Export</button>
+        <button data-action="import">Import</button>
+      </div>
+    </details>
   </div>
 </header>
 
 <nav class="tabs" id="tabs"></nav>
 <main class="layout">
-  <div class="tabpane" data-pane="today">
-    <div class="split top">
-      <details id="compassBox" class="card" open>
-        <summary>Compass</summary>
-        <textarea id="compass" rows="4" aria-label="Daily compass"></textarea>
-      </details>
-      <details id="identityBox" class="card" open>
-        <summary>Identity (what makes me not boring)</summary>
-        <textarea id="identity" rows="6" aria-label="Identity"></textarea>
-      </details>
-    </div>
-    <div class="split">
-      <section id="plan" class="card plan"></section>
-      <section id="todayList" class="card"></section>
-    </div>
+  <!-- HOME: the calm first screen -->
+  <div class="tabpane narrow" data-pane="home">
+    <div id="homeStrip" class="card strip"></div>
+
+    <details class="wd" data-k="w-compass" data-d="0" id="compassBox">
+      <summary><span class="wd-t">Compass</span><span class="wd-s"><span class="tx" id="compassPrev"></span></span><span class="wd-b" aria-hidden="true"></span></summary>
+      <div class="wd-body">
+        <textarea id="compass" rows="5" aria-label="Compass"></textarea>
+        <div id="dailyLine"></div>
+      </div>
+    </details>
+
+    <details class="wd" data-k="w-tree" data-d="1" id="treeBox">
+      <summary><span class="wd-t">Skill tree</span><span class="wd-s"><span class="tx" id="treePrev"></span></span><span class="wd-b" aria-hidden="true"></span></summary>
+      <div class="wd-body">
+        <div id="secView" hidden></div>
+        <div id="treeMain">
+          <div class="muted small" style="margin:8px 0">Tap a section to see what is due today. Tap a trait or the goal to edit it.</div>
+          <div class="tree-wrap" id="treeWrap">
+            <svg class="edges" id="edges" preserveAspectRatio="none"></svg>
+            <div class="tree-rows" id="treeRows"></div>
+          </div>
+          <div class="tree-tools">
+            <button data-action="newbranch">+ Branch</button>
+            <button data-action="newtrait">+ Trait</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <div id="homeRamps"></div>
+
+    <details class="wd" data-k="w-levels" data-d="0" id="levelsBox">
+      <summary><span class="wd-t">Levels &amp; pace</span><span class="wd-s"><span class="tx" id="levelsPrev"></span></span><span class="wd-b" aria-hidden="true"></span></summary>
+      <div class="wd-body">
+        <div id="pace" class="pbox"></div>
+        <div class="levels-grid" id="levelsGrid" style="margin-top:10px"></div>
+      </div>
+    </details>
   </div>
 
-  <div class="tabpane" data-pane="tree">
-    <div id="pace" class="card"></div>
-    <div class="split">
-      <section id="levels">
-        <h2 class="sec-title">Levels</h2>
-        <div class="levels-grid" id="levelsGrid"></div>
-      </section>
-      <section id="treeBox" class="card">
-        <h2 class="sec-title">Skill tree <span style="text-transform:none;letter-spacing:0">(tap a node to edit)</span></h2>
-        <div class="tree-wrap" id="treeWrap">
-          <svg class="edges" id="edges" preserveAspectRatio="none"></svg>
-          <div class="tree-rows" id="treeRows"></div>
-        </div>
-        <div class="tree-tools">
-          <button data-action="newbranch">+ Branch</button>
-          <button data-action="newtrait">+ Trait</button>
-        </div>
-      </section>
-    </div>
+  <!-- TODAY -->
+  <div class="tabpane narrow" data-pane="today">
+    <div id="plan"></div>
+    <details class="wd" data-k="w-identity" data-d="0" id="identityBox">
+      <summary><span class="wd-t">Identity</span><span class="wd-s"><span class="tx" id="identityPrev"></span></span><span class="wd-b" aria-hidden="true"></span></summary>
+      <div class="wd-body">
+        <div class="muted small" style="margin-top:8px">What makes me not boring</div>
+        <textarea id="identity" rows="6" aria-label="Identity"></textarea>
+      </div>
+    </details>
   </div>
 
   <div class="tabpane" data-pane="timeline"><section id="timelineBox" class="card"></section></div>
-  <div class="tabpane" data-pane="milestones"><section id="msBox" class="card"></section></div>
+  <div class="tabpane narrow" data-pane="milestones"><section id="msBox"></section></div>
   <div class="tabpane" data-pane="calendar"><section id="calBox" class="card"></section></div>
-  <div class="tabpane" data-pane="ramps"><section id="rampsBox" class="card"></section></div>
+  <div class="tabpane narrow" data-pane="ramps"><section id="rampsBox"></section></div>
 </main>
 
 <dialog id="editor"><form id="editorForm" method="dialog"></form></dialog>
@@ -1114,7 +1275,7 @@ function renderAll() {
   stats = computeStats();
   const form = renderAvatar();
   $('#tagline').textContent = `Day ${tIdx() - toIdx(START) + 1} of the run · cosmic form ${Math.round(form * 100)}%`;
-  renderLevels(); renderTree(); renderToday(); renderPlanAll();
+  renderLevels(); renderTree(); renderPlanAll();
 }
 
 /* ---------- cosmic avatar ---------- */
@@ -1135,7 +1296,7 @@ function renderAvatar() {
 
 /* ---------- time levels ---------- */
 function renderLevels() {
-  const ti = tIdx(), si = toIdx(START);
+  const ti = tIdx(), si = toIdx(START), pcts = {};
   $('#levelsGrid').innerHTML = LEVELS.map(L => {
     let s, e, label = L.label;
     if (L.span === 'month') {
@@ -1146,13 +1307,14 @@ function renderLevels() {
     } else if (L.span === 'week') {
       const mon = weekStart(ti); s = Math.max(si, mon); e = mon + 6;
     } else { s = si; e = toIdx(L.end); }
-    const r = span(s, e, ti);
+    const r = span(s, e, ti); pcts[L.id] = r.pct;
     return `<div class="card level">
       <div class="lh"><b>${esc(label)}</b><span class="muted">${daysLeft(r.left)}</span></div>
       <div class="barrow">${bar(r.pct / 100)}<span class="pct">${r.pct.toFixed(1)}%</span></div>
       <textarea class="note" rows="1" data-note="${L.id}" placeholder="Focus for this level…" aria-label="Focus for ${esc(label)}">${esc(state.notes[L.id] || '')}</textarea>
     </div>`;
   }).join('');
+  $('#levelsPrev').textContent = `This week ${(pcts.week || 0).toFixed(0)}% · This month ${(pcts.month || 0).toFixed(0)}%`;
   document.querySelectorAll('.level .note').forEach(autosize);
 }
 // Grow a textarea to fit its text (used by the level notes).
@@ -1162,8 +1324,12 @@ const autosize = el => { el.style.height = 'auto'; el.style.height = el.scrollHe
 function renderTree() {
   const lit = computeLit(viewDate), I = stats.info, ti = tIdx();
   const goal = ofType('goal')[0], root = ofType('root')[0];
-  const nodeAttrs = (n, cls) =>
-    `class="node ${cls} ${lit[n.id] ? 'lit' : ''}" data-id="${esc(n.id)}" data-action="edit" role="button" tabindex="0"`;
+  const nodeAttrs = (n, cls, act = 'edit') =>
+    `class="node ${cls} ${lit[n.id] ? 'lit' : ''}" data-id="${esc(n.id)}" data-action="${act}" role="button" tabindex="0"`;
+  const todayItems = dayItems(viewDate, (state.logs[viewDate] || {}).energy ?? null).items, cnt = {};
+  todayItems.forEach(it => { const c = cnt[it.branch] = cnt[it.branch] || { n:0, d:0 }; c.n++; if (itemChecked(it, viewDate)) c.d++; });
+  const allDone = todayItems.filter(it => itemChecked(it, viewDate)).length;
+  $('#treePrev').textContent = `${allDone}/${todayItems.length} done today · tap a section`;
   const dueLine = n => {
     if (!n.due) return '';
     const left = Math.max(0, toIdx(n.due) - ti + 1);
@@ -1179,16 +1345,10 @@ function renderTree() {
       ${bar(I[t.id].frac, 'thin')}${dueLine(t)}</div>`).join('');
 
   const branchesHtml = ofType('branch').map(b => {
-    const i = I[b.id];
-    const pips = kids(b.id).map(s => {
-      const st = status(s, viewDate);
-      const cls = st.s === 'locked' ? 'lock' : (st.s === 'closed' && st.v > 0 ? 'on' : '');
-      return `<span class="pip ${cls}" title="${esc(s.name)}"></span>`;
-    }).join('');
-    return `<div ${nodeAttrs(b, 'branch')}>
+    const i = I[b.id], c = cnt[b.id] || { n:0, d:0 };
+    return `<div ${nodeAttrs(b, 'branch k-' + catOfBranch(b.id), 'section')}>
       <div class="nname">${esc(b.name)}</div><div class="nlvl">Lv ${i.level}</div>
-      ${bar(i.frac, 'thin')}<div class="sub">${Math.floor(i.into)}/${i.need} XP</div>
-      <div class="pips">${pips}</div></div>`;
+      ${bar(i.frac, 'thin')}<div class="sub">${c.n ? `${c.d}/${c.n} today` : 'nothing today'}</div></div>`;
   }).join('');
 
   const rootHtml = root ? `<div ${nodeAttrs(root, 'trait')}>
@@ -1245,7 +1405,7 @@ function skillRow(n, d, future) {
   }
   const rot = rotationNow(n, d);
   const chip = rot ? `<span class="chip">Block: ${esc(rot)}</span>` : '';
-  const title = `<div class="sk-name">${esc(n.name)}${chip}</div>`;
+  const title = `<div class="sk-name">${esc(n.name)}${chip} <button class="linkbtn" data-action="edit" data-id="${esc(n.id)}" aria-label="Edit ${esc(n.name)}">edit</button></div>`;
 
   if (st.s === 'locked') {
     const away = toIdx(n.start) - ti;
@@ -1274,51 +1434,10 @@ function skillRow(n, d, future) {
   return `<div class="skill">${main}<div class="sk-ctl">${ctl}</div></div>`;
 }
 
-function renderToday() {
-  const d = viewDate, t = todayStr(), future = d > t, ti = toIdx(d);
-  const day = state.logs[d], energy = day ? day.energy : null;
-  const active = ofType('skill').filter(n => status(n, d).s !== 'locked');
-  const closed = active.filter(n => status(n, d).s === 'closed').length;
-  const dateLabel = new Date(d + 'T12:00:00Z').toLocaleDateString(undefined,
-    { weekday:'long', month:'short', day:'numeric', timeZone:'UTC' });
-
-  let hist = '';
-  for (let i = 13; i >= 0; i--) {
-    const ds = fromIdx(ti - i), e = state.logs[ds] ? state.logs[ds].energy : null;
-    hist += `<span class="hbar" title="${esc(nice(ds))}: ${e ?? '–'}"><i class="${e ? '' : 'empty'}" style="height:${e ? e * 10 : 5}%"></i></span>`;
-  }
-
-  const groups = ofType('branch').map(b => {
-    const rows = kids(b.id).map(s => skillRow(s, d, future)).join('') || '<div class="muted" style="padding:8px 4px">No skills yet.</div>';
-    return `<div class="group">
-      <h3>${esc(b.name)} <span class="lv">Lv ${stats.info[b.id].level}</span><span class="sp"></span>
-        <button data-action="newskill" data-parent="${esc(b.id)}">+ skill</button>
-        <button data-action="edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.name)}">✎</button></h3>
-      ${rows}</div>`;
-  }).join('');
-
-  $('#todayList').innerHTML = `
-    <div class="datebar">
-      <button data-action="prevday" aria-label="Previous day">‹</button>
-      <h2 class="grow">${esc(dateLabel)}${d === t ? ' · Today' : ''}</h2>
-      <input type="date" id="dayPick" value="${d}" max="${t}" aria-label="Pick a day">
-      <button data-action="nextday" ${d >= t ? 'disabled' : ''} aria-label="Next day">›</button>
-      ${d !== t ? '<button data-action="today">Today</button>' : ''}
-    </div>
-    ${future ? '<p class="muted">Future days are read-only.</p>' : ''}
-    <div class="muted" style="margin-top:8px">Energy (1–10)</div>
-    <div class="energy">${[1,2,3,4,5,6,7,8,9,10].map(x =>
-      `<button class="${energy === x ? 'sel' : ''}" data-action="energy" data-n="${x}" ${future ? 'disabled' : ''}>${x}</button>`).join('')}</div>
-    <div class="hist" aria-label="Energy, last 14 days">${hist}</div>
-    <div class="barrow" style="margin-top:12px">${bar(active.length ? closed / active.length : 0)}
-      <span class="muted">${closed}/${active.length} closed</span></div>
-    ${groups}`;
-}
-
 /* =====================================================================
    PLAN + RAMPS + TABS + TIMELINE + MILESTONES + CALENDAR (UI)
    ===================================================================== */
-const OPENK = new Set();                     // which <details> are open, so re-renders do not collapse them
+
 const TL_END = '2030-12-31';
 const STATE_LABEL = { mandatory:'MANDATORY stream day', optional:'Optional stream day', rest:'Rest day (recommended)',
   quota:'Weekly quota met', done:'Streamed today ✓', double:'Double day: second stream planned', none:'No streams scheduled' };
@@ -1326,7 +1445,7 @@ const typeOpts = sel => state.plan.types.map(t => t.k).map(k => `<option value="
 const platOpts = sel => ['TikTok','Twitch'].map(k => `<option ${k === sel ? 'selected' : ''}>${k}</option>`).join('');
 const logRow = (d, ty, pf, label) => `<div class="inl"><select id="lt-${d}" aria-label="Stream type">${typeOpts(ty)}</select>
   <select id="lp-${d}" aria-label="Platform">${platOpts(pf)}</select><button data-pa="log" data-d="${d}">${label}</button></div>`;
-const det = (k, summary, body) => `<details data-k="${k}" ${OPENK.has(k) ? 'open' : ''}><summary>${summary}</summary>${body}</details>`;
+
 const whenTxt = d => { const n = toIdx(d) - tIdx(); return n === 0 ? 'today' : n > 0 ? `in ${n}d` : `${-n}d ago`; };
 
 function stateLine(label, s) {
@@ -1363,120 +1482,250 @@ function pasteText(t, ss, energy, di) {
     `Content waiting: ${P.vids.filter(v => v.s < 4).map(v => `${STAGES[v.s]} ${v.t}`).join('; ') || 'none'}`;
 }
 
-/* ---------- PLAN card (Today tab) ---------- */
+/* ---------- widgets: a card with a title, a one-line overview and an Expand/Collapse button ----------
+   Open/closed state is remembered per widget (localStorage 'skilltree.open'), so re-renders never collapse what you opened. */
+const OPENLS = 'skilltree.open';
+let OPEN = {}; try { OPEN = JSON.parse(localStorage.getItem(OPENLS)) || {}; } catch (e) { OPEN = {}; }
+if (!OPEN || typeof OPEN !== 'object') OPEN = {};
+const isOpen = (k, d) => (k in OPEN ? !!OPEN[k] : !!d);
+const tx = s => `<span class="tx">${s}</span>`;
+const miniBar = (n, d) => `<span class="mb">${bar(d ? n / d : 0, 'thin')}</span>`;
+const wd = (k, title, sub, body, o = {}) => `<details class="wd ${o.cls || ''}" data-k="${esc(k)}" data-d="${o.open ? 1 : 0}" ${isOpen(k, o.open) ? 'open' : ''}>
+  <summary><span class="wd-t">${title}</span><span class="wd-s">${sub || ''}</span><span class="wd-b" aria-hidden="true"></span></summary>
+  <div class="wd-body">${body}</div></details>`;
+const dayLabel = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric', timeZone:'UTC' });
+const firstLine = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean)[0] || '';
+
+// "Today's line" + "one thing I did well": saved by date inside plan.ledger[date] (keys cl / cw), so the data format is unchanged.
+function dailyHtml(t) {
+  const l = state.plan.ledger[t] || {};
+  return `<div class="dl">
+    <label class="fld"><span>Today’s line <button type="button" class="linkbtn" data-pa="pickline">pick one from my compass</button></span>
+      <input data-pc="cl" maxlength="200" value="${esc(l.cl || '')}" placeholder="The one line I’m carrying today"></label>
+    <label class="fld"><span>One thing I did well</span>
+      <input data-pc="cw" maxlength="200" value="${esc(l.cw || '')}" placeholder="Even something small counts"></label></div>`;
+}
+
+// plain checkable rows (used by the section view on Home)
+function itemRows(items, d) {
+  return items.map(it => {
+    const on = itemChecked(it, d);
+    return `<label class="it ${on ? 'done' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${it.auto ? 'disabled' : ''} data-pa="chk" data-k="${esc(it.key)}">
+      <span>${esc(it.t)}</span><em class="xp">${it.auto ? 'auto' : '+' + XP_PER_NODE_DAY}</em></label>`;
+  }).join('');
+}
+
+// the detailed per-skill list with amount boxes (used by Today and inside each Home section)
+function todaySkills() {
+  const d = viewDate, future = d > todayStr();
+  const active = ofType('skill').filter(n => status(n, d).s !== 'locked');
+  const closed = active.filter(n => status(n, d).s === 'closed').length;
+  const groups = ofType('branch').map(b => {
+    const rows = kids(b.id).map(s => skillRow(s, d, future)).join('') || '<div class="muted" style="padding:8px 4px">No skills yet.</div>';
+    return `<div class="group">
+      <h3>${esc(b.name)} <span class="lv">Lv ${stats.info[b.id].level}</span><span class="sp"></span>
+        <button data-action="newskill" data-parent="${esc(b.id)}">+ skill</button>
+        <button data-action="edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.name)}">✎</button></h3>
+      ${rows}</div>`;
+  }).join('');
+  return { sub: miniBar(closed, active.length) + tx(`${closed}/${active.length} skills closed`),
+           body: `${future ? '<p class="muted">Future days are read-only.</p>' : ''}${groups}` };
+}
+
+/* ---------- TODAY tab ---------- */
 function renderPlan() {
-  const t = viewDate, isToday = t === todayStr(), P = state.plan, ti = toIdx(t), rec = state.logs[t];
+  const t = viewDate, today = todayStr(), isToday = t === today, P = state.plan, ti = toIdx(t), rec = state.logs[t];
   const energy = rec ? rec.energy : null;
   const ss = streamStatus(t), sp = ss.sp, r = dayAB(t), v = flipAB(r);
   const y = fromIdx(ti - 1);
   const yNeeds = y >= '2026-11-30' && streamsOn(y).length === 0 && !P.checked[y];
   const dec = P.dec[t] || {};
   const wc = weekPlatformCounts(t);
+  const di = dayItems(t, energy);
+  const doneN = di.items.filter(it => itemChecked(it, t)).length;
+  const nextUp = di.items.find(it => !itemChecked(it, t));
+  const isRest = restWeeks().some(w => t >= w.s && t <= w.e);
 
-  let h = `<h2 class="sec-title">Plan</h2>
-    <div class="inl" style="margin:0 0 6px"><button data-action="prevday" aria-label="Previous day">‹</button><button data-action="nextday" aria-label="Next day" ${isToday ? 'disabled' : ''}>›</button>${isToday ? '' : '<button data-action="today">Back to today</button>'}<input type="date" value="${esc(t)}" max="${esc(todayStr())}" id="planDay" data-pc="day" aria-label="Pick a day"></div>
-    ${isToday ? '' : `<div class="pbox"><b>Editing a past day (${esc(short(t))}).</b> Check things off or log a stream and it counts for that day.</div>`}
-    <div><b>${esc(short(t))}</b> · <span class="pill">RL ${r}</span> <span class="pill">Val ${v}</span> <button data-pa="swapday" data-d="${t}" title="Swap which of RL/Val is A for this day only">Swap A/B</button>
-    ${energy != null && energy <= 4 ? '<span class="pill must">Floor day</span>' : ''}</div>`;
+  // date bar (always visible)
+  let h = `<div class="card daybar">
+    <div class="inl" style="margin:0">
+      <button data-action="prevday" aria-label="Previous day">‹</button>
+      <button data-action="nextday" aria-label="Next day" ${isToday ? 'disabled' : ''}>›</button>
+      <b class="grow">${esc(dayLabel(t))}${isToday ? ' · Today' : ''}</b>
+      <input type="date" value="${esc(t)}" max="${esc(today)}" id="planDay" data-pc="day" aria-label="Pick a day">
+      ${isToday ? '' : '<button data-action="today">Back to today</button>'}</div>
+    <div class="inl"><span class="pill k-rl">RL ${r}</span><span class="pill k-aim">Val ${v}</span>
+      <button data-pa="swapday" data-d="${t}" title="Swap which of RL/Val is A for this day only">Swap A/B</button>
+      ${isRest ? '<span class="pill k-rest">Rest week</span>' : ''}${energy != null && energy <= 4 ? '<span class="pill must">Floor day</span>' : ''}</div>
+    ${isToday ? '' : `<div class="muted small" style="margin-top:6px"><b>Editing a past day.</b> Check things off or log a stream and it counts for that day.</div>`}</div>`;
 
-  if (yNeeds) h += `<div class="pbox"><b>Next-morning check-in: did you stream yesterday (${esc(short(y))})?</b>
+  if (yNeeds) h += `<div class="card alert"><b>Next-morning check-in: did you stream yesterday (${esc(short(y))})?</b>
     ${logRow(y, ss.type, ss.platform, 'Yes, log it')}
     <div class="inl"><button data-pa="nostream" data-d="${y}">No, I did not stream</button>
     <span class="muted">This decides whether today is mandatory.</span></div></div>`;
 
+  // 1. today's tasks
+  h += wd('t-tasks', di.floor ? 'Floor day tasks' : 'Today’s tasks',
+    miniBar(doneN, di.items.length) + tx(`${doneN}/${di.items.length} done${nextUp ? ' · next: ' + esc(nextUp.t) : (di.items.length ? ' · all done ✓' : '')}`),
+    `<div class="muted small" style="margin:8px 0 0">${di.floor ? 'Floor day: do these and it counts.' : 'From your ramps.'} Each check is +${XP_PER_NODE_DAY} XP for its branch, and fills the linked skill to its ceiling.</div>
+     ${itemsHtml(di, t)}
+     ${di.job ? `<div class="muted" style="margin-top:6px">Job search: ${di.job} hrs this week (not tracked for XP)</div>` : ''}`, { open:true });
+
+  // 2. energy
+  let hist = '';
+  for (let i = 13; i >= 0; i--) {
+    const ds = fromIdx(ti - i), e = state.logs[ds] ? state.logs[ds].energy : null;
+    hist += `<span class="hbar" title="${esc(nice(ds))}: ${e ?? '–'}"><i class="${e ? '' : 'empty'}" style="height:${e ? e * 10 : 5}%"></i></span>`;
+  }
+  h += wd('t-energy', 'Energy', tx(energy != null ? `${energy}/10${energy <= 4 ? ' · floor day' : ''}` : 'Not set yet · tap to set'),
+    `<div class="energy">${[1,2,3,4,5,6,7,8,9,10].map(x =>
+      `<button class="${energy === x ? 'sel' : ''}" data-action="energy" data-n="${x}">${x}</button>`).join('')}</div>
+     <div class="hist" aria-label="Energy, last 14 days">${hist}</div>
+     <div class="muted small" style="margin-top:6px">1–4 switches the day to the short floor list. Bars show the last 14 days.</div>`);
+
+  // 3. today's line + one thing done well
+  const lg = P.ledger[t] || {};
+  h += wd('t-line', 'Today’s line &amp; one win', tx(lg.cl ? `“${esc(lg.cl)}”` : 'Not set yet'), dailyHtml(t));
+
+  // 4. stream plan
   const strip = DOWN.map((nm, i) => {
-    const n = sp.plan[i], past = i < sp.start, today = i === sp.di;
+    const n = sp.plan[i], past = i < sp.start, tdy = i === sp.di;
     let mark = n > 0 ? (past ? '✓' : '●') + (n > 1 ? '×' + n : '') : '–';
-    if (today && sp.todayLeft > 0) mark += ' +●';
-    return `<div class="wkc ${n > 0 ? (past ? 'on' : 'plan') : ''} ${today ? 'now' : ''}">${nm}<br>${mark}</div>`;
+    if (tdy && sp.todayLeft > 0) mark += ' +●';
+    return `<div class="wkc ${n > 0 ? (past ? 'on' : 'plan') : ''} ${tdy ? 'now' : ''}">${nm}<br>${mark}</div>`;
   }).join('');
-  h += `<div class="pbox"><span class="pill ${ss.state === 'mandatory' ? 'must' : ''}">${esc(STATE_LABEL[ss.state])}</span>
+  let sb = `<div style="margin-top:8px"><span class="pill ${ss.state === 'mandatory' ? 'must' : ''}">${esc(STATE_LABEL[ss.state])}</span></div>
     <div style="margin-top:6px">${esc(ss.why)}</div>
     <div class="wkstrip">${strip}</div>
-    <div class="muted" style="font-size:12px">This week ${sp.logged}/${sp.N} · TikTok ${wc.tt.used}/${wc.tt.q} · Twitch ${wc.tv.used}/${wc.tv.q} · ✓ streamed, ● planned, – off</div>`;
-  if (sp.N > 0 && (ss.state !== 'done')) {
-    h += `<h3>${ss.state === 'rest' ? 'If you stream anyway' : 'If you stream'}</h3>
+    <div class="muted small">This week ${sp.logged}/${sp.N} · TikTok ${wc.tt.used}/${wc.tt.q} · Twitch ${wc.tv.used}/${wc.tv.q} · ✓ streamed, ● planned, – off</div>`;
+  if (sp.N > 0 && ss.state !== 'done') {
+    sb += `<h3>${ss.state === 'rest' ? 'If you stream anyway' : 'If you stream'}</h3>
       <div><b>Type:</b> ${ss.type} (${SLABEL[ss.type]}): ${esc(STREAM_FORMAT[ss.type])}</div>
       <div><b>Platform:</b> ${ss.platform} (${ss.platform === 'TikTok' ? wc.tt.used + '/' + wc.tt.q : wc.tv.used + '/' + wc.tv.q} so far this week)</div>`;
   }
-  if (sp.N > 0) h += `<div class="muted" style="margin-top:4px">Queue: ${queuePreview(t, 4).map(x => `${x} ${SLABEL[x]}`).join(' → ')}</div>`;
+  if (sp.N > 0) sb += `<div class="muted" style="margin-top:4px">Queue: ${queuePreview(t, 4).map(x => `${x} ${SLABEL[x]}`).join(' → ')}</div>`;
   {
     const lr = P.log.map((x, i) => ({ x, i })).filter(o => o.x.d === t);
-    if (lr.length) h += `<h3>Streams on this day <span class="muted" style="font-weight:400">(edit or remove)</span></h3>` + lr.map(o => `<div class="inl">
+    if (lr.length) sb += `<h3>Streams on this day (edit or remove)</h3>` + lr.map(o => `<div class="inl">
       <select data-pc="ls" data-i="${o.i}" data-f="t" aria-label="Type">${typeOpts(o.x.t)}</select>
       <select data-pc="ls" data-i="${o.i}" data-f="p" aria-label="Platform">${platOpts(o.x.p)}</select>
       <button data-pa="lsdel" data-i="${o.i}" aria-label="Remove">x</button></div>`).join('');
-    h += logRow(t, ss.type, ss.platform, ss.done ? 'Add another stream' : (isToday ? 'I streamed today' : 'I streamed this day'));
-    if (ss.done) h += `<div class="inl"><button data-pa="undo" data-d="${t}">Undo last stream today</button></div>`;
+    sb += logRow(t, ss.type, ss.platform, ss.done ? 'Add another stream' : (isToday ? 'I streamed today' : 'I streamed this day'));
+    if (ss.done) sb += `<div class="inl"><button data-pa="undo" data-d="${t}">Undo last stream today</button></div>`;
   }
-  h += `<h3>Decision points</h3>
+  sb += `<h3>Decision points</h3>
     <div class="inl"><span>Wake up:</span>
       ${[['yes', 'Streaming'], ['no', 'Not streaming']].map(([k, l]) => `<button class="${dec.wake === k ? 'sel' : ''}" data-pa="dec" data-k="wake" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="inl"><span>Off work:</span>
       ${[['yes', 'Going live'], ['no', 'Not tonight']].map(([k, l]) => `<button class="${dec.work === k ? 'sel' : ''}" data-pa="dec" data-k="work" data-v="${k}">${l}</button>`).join('')}</div>
-    <div class="muted" style="font-size:12px;margin-top:4px">Next morning: log it with the check-in above.</div>`;
+    <div class="muted small" style="margin-top:4px">Next morning: log it with the check-in above.</div>`;
   if (ss.state === 'mandatory' && (dec.wake === 'no' || dec.work === 'no'))
-    h += `<div style="margin-top:6px"><b>Heads up:</b> today is mandatory. Skipping makes tomorrow mandatory too.</div>`;
-  h += `</div>`;
+    sb += `<div style="margin-top:6px"><b>Heads up:</b> today is mandatory. Skipping makes tomorrow mandatory too.</div>`;
+  h += wd('t-stream', 'Stream plan',
+    tx(`${esc(STATE_LABEL[ss.state])} · ${sp.logged}/${sp.N} this week${['mandatory', 'optional'].includes(ss.state) ? ` · next ${ss.type} (${esc(SLABEL[ss.type])}) on ${ss.platform}` : ''}`), sb);
 
-  // today's checklist: each check is XP
-  const di = dayItems(t, energy);
-  const doneN = di.items.filter(it => itemChecked(it, t)).length;
-  h += `<div class="pbox"><b>${di.floor ? 'Floor day: do these and it counts' : 'Today, from your ramps'}</b>
-    <div class="barrow" style="margin:6px 0">${bar(di.items.length ? doneN / di.items.length : 0)}<span class="muted">${doneN}/${di.items.length}</span></div>
-    ${itemsHtml(di, t)}
-    ${di.job ? `<div class="muted" style="margin-top:6px">Job search: ${di.job} hrs this week (not tracked for XP)</div>` : ''}
-    <div class="muted" style="font-size:12px;margin-top:6px">Each check is +${XP_PER_NODE_DAY} XP for its branch. Checking fills the linked skill to its ceiling; you can fine-tune amounts in the list below.</div></div>`;
-
-  // tomorrow
+  // 5. tomorrow
   const tv = tomorrowView(t);
-  h += `<div class="pbox"><b>Tomorrow · ${esc(short(tv.tm))} · RL ${dayAB(tv.tm)} / Val ${flipAB(dayAB(tv.tm))}</b>`;
-  if (tv.changes.length) h += `<div class="muted">Ramp changes: ${esc(tv.changes.join(' · '))}</div>`;
-  if (tv.main) h += stateLine('Stream', tv.main);
-  else { h += stateLine('If you stream today', tv.ifStream); h += stateLine('If you skip today', tv.ifSkip); }
-  h += `<ul>${tv.items.map(x => `<li>${esc(x.t)}</li>`).join('')}</ul></div>`;
+  let tb = '';
+  if (tv.changes.length) tb += `<div class="muted" style="margin-top:8px">Ramp changes: ${esc(tv.changes.join(' · '))}</div>`;
+  if (tv.main) tb += stateLine('Stream', tv.main);
+  else { tb += stateLine('If you stream today', tv.ifStream); tb += stateLine('If you skip today', tv.ifSkip); }
+  tb += `<ul>${tv.items.map(x => `<li>${esc(x.t)}</li>`).join('')}</ul>`;
+  h += wd('t-tmw', `Tomorrow · ${esc(short(tv.tm))}`, tx(`RL ${dayAB(tv.tm)} · Val ${flipAB(dayAB(tv.tm))} · ${tv.items.length} items`), tb);
 
+  // 6. detailed skills (amount boxes)
+  const sk = todaySkills();
+  h += wd('t-skills', 'Skills &amp; amounts', sk.sub, sk.body);
+
+  // 7. content queue
+  const waiting = P.vids.filter(x => x.s < 4).length;
   const vids = P.vids.length ? P.vids.map((x, i) => `<div class="rrow"><span>${x.s < 4 ? `<span class="pill">${STAGES[x.s]}</span>` : '<span class="muted">Posted</span>'} ${esc(x.t)}</span>
       <span>${x.s < 4 ? `<button data-pa="vadv" data-i="${i}">Next stage</button>` : ''}<button data-pa="vdel" data-i="${i}">x</button></span></div>`).join('')
     : '<div class="muted">Empty. Streaming an A (RL) stream adds one automatically.</div>';
-  h += det('vids', 'Content queue', `${vids}<div class="inl"><input id="vt" placeholder="New video idea (starts at Script)" style="flex:1;min-width:140px"><button data-pa="vadd">Add</button></div>`);
+  h += wd('t-queue', 'Content queue', tx(`${waiting} waiting`),
+    `${vids}<div class="inl"><input id="vt" placeholder="New video idea (starts at Script)" style="flex:1;min-width:140px"><button data-pa="vadd">Add</button></div>`);
+
+  // 8. 1000 decisions
   const l = P.ledger[t] || {};
-  h += det('ledger', '1000 decisions', `<div class="muted">My position in life is the result of my last 1000 decisions.</div>
-    <div class="inl"><input style="width:100%" placeholder="1 decision I'm proud of" value="${esc(l.a || '')}" data-pc="led" data-k="a"></div>
-    <div class="inl"><input style="width:100%" placeholder="1 decision that held me back, and what I'd do better today" value="${esc(l.b || '')}" data-pc="led" data-k="b"></div>`);
-  h += det('paste', 'Paste into a new Claude chat', `<textarea id="cp" readonly rows="8" style="width:100%">${esc(pasteText(t, ss, energy, di))}</textarea>
+  h += wd('t-ledger', '1000 decisions', tx(l.a || l.b ? 'Written for this day' : 'Empty for this day'), `<div class="muted" style="margin-top:8px">My position in life is the result of my last 1000 decisions.</div>
+    <div class="inl"><input style="width:100%" placeholder="1 decision I’m proud of" value="${esc(l.a || '')}" data-pc="led" data-k="a"></div>
+    <div class="inl"><input style="width:100%" placeholder="1 decision that held me back, and what I’d do better today" value="${esc(l.b || '')}" data-pc="led" data-k="b"></div>`);
+
+  // 9. paste into Claude
+  h += wd('t-paste', 'Paste into a new Claude chat', tx('Copy today’s plan as a ready-made prompt'),
+    `<textarea id="cp" readonly rows="8" style="width:100%;margin-top:8px">${esc(pasteText(t, ss, energy, di))}</textarea>
     <div class="inl"><button data-pa="copy">Copy</button><span class="muted" id="cm"></span></div>`);
   $('#plan').innerHTML = h;
+  $('#identityPrev').textContent = firstLine(state.identity);
 }
 
-/* ---------- RULES (stream types + checklist items), shown at the top of the Ramps tab ---------- */
-function rulesHtml() {
-  const P = state.plan, used = {}; P.log.forEach(x => { used[x.t] = (used[x.t] || 0) + 1; });
-  const types = P.types.map(t => `<div class="rcard"><div class="inl" style="margin:0"><b class="pill">${t.k}</b>
-      <input value="${esc(t.name)}" data-pc="tyn" data-k="${t.k}" style="width:130px" aria-label="Name">
-      <label class="tgl"><input type="checkbox" data-pc="tyr" data-k="${t.k}" ${t.rot ? 'checked' : ''}> in the rotation</label>
-      <span class="muted">${used[t.k] || 0} logged</span>
-      <button data-pa="tydel" data-k="${t.k}" aria-label="Delete type">x</button></div>
-      <input value="${esc(t.fmt)}" data-pc="tyf" data-k="${t.k}" placeholder="What this stream is (shown as the format)" style="width:100%;margin-top:6px"></div>`).join('');
-  const free = TYPE_LETTERS.split('').find(k => !P.types.some(t => t.k === k));
-  const cat = ITEM_CATALOG.map(([k, l]) => `<label class="tgl" style="min-width:48%"><input type="checkbox" data-pc="hide" data-k="${k}" ${P.hide.includes(k) ? '' : 'checked'}> ${esc(l)}</label>`).join('');
-  const brs = ofType('branch');
-  const cust = P.custom.map(c => `<div class="inl"><input value="${esc(c.t)}" data-pc="cut" data-id="${esc(c.id)}" style="flex:1;min-width:140px" aria-label="Item">
-      <select data-pc="cub" data-id="${esc(c.id)}">${brs.map(b => `<option value="${esc(b.id)}" ${b.id === c.branch ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
-      <select data-pc="cuw" data-id="${esc(c.id)}"><option value="" ${!c.when ? 'selected' : ''}>every day</option><option value="A" ${c.when === 'A' ? 'selected' : ''}>RL A days</option><option value="B" ${c.when === 'B' ? 'selected' : ''}>RL B days</option></select>
-      <button data-pa="cudel" data-id="${esc(c.id)}" aria-label="Delete">x</button></div>`).join('');
-  return `<h3>Stream types</h3>
-    <div class="muted" style="font-size:12px;margin-bottom:6px">Add or rename types (an E for a game you are enjoying, say). "In the rotation" types take turns automatically; others only happen when you log them. Type C's weekly count comes from the Community ramp. Changes apply to the whole app, past logs included.</div>
-    ${types}${free ? `<div class="inl"><button data-pa="tyadd">+ Add type ${free}</button></div>` : ''}
-    <h3>Checklist items</h3>
-    <div class="muted" style="font-size:12px;margin-bottom:6px">Untick to hide a built-in item. Amounts for the skills come from their ceilings (tap a skill in the Tree) and the ramps below. Your own items are worth +${XP_PER_NODE_DAY} XP to the branch you pick.</div>
-    <div class="inl" style="margin:0">${cat}</div>
-    <h3>My own items</h3>${cust || '<div class="muted">None yet.</div>'}
-    <div class="inl"><input id="cu-t" placeholder="New item (e.g. Pushups 30)" style="flex:1;min-width:140px">
-      <select id="cu-b">${brs.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>
-      <select id="cu-w"><option value="">every day</option><option value="A">RL A days</option><option value="B">RL B days</option></select>
-      <button data-pa="cuadd">Add</button></div>
-    <h3>Ramps</h3>`;
+/* ---------- HOME tab ---------- */
+let SEC = null;                                   // which tree section (branch id) is open on Home
+
+function renderSection() {
+  const b = SEC ? get(SEC) : null;
+  if (!b || b.type !== 'branch') SEC = null;
+  $('#secView').hidden = !SEC; $('#treeMain').hidden = !!SEC;
+  if (!SEC) { $('#secView').innerHTML = ''; return; }
+  const t = viewDate, rec = state.logs[t], energy = rec ? rec.energy : null, tm = fromIdx(toIdx(t) + 1);
+  const mine = dayItems(t, energy).items.filter(it => it.branch === b.id);
+  const nxt = dayItems(tm, null).items.filter(it => it.branch === b.id);
+  const i = stats.info[b.id], doneN = mine.filter(it => itemChecked(it, t)).length, isToday = t === todayStr();
+  const skills = kids(b.id).map(s => skillRow(s, t, t > todayStr())).join('') || '<div class="muted">No skills yet.</div>';
+  $('#secView').innerHTML = `<div class="secv k-${catOfBranch(b.id)}">
+    <div class="sec-head"><button data-action="secback">‹ Tree</button><h2>${esc(b.name)}</h2><span class="lv">Lv ${i.level}</span><span class="sp"></span>
+      <button data-action="newskill" data-parent="${esc(b.id)}">+ skill</button><button data-action="edit" data-id="${esc(b.id)}">✎ Edit</button></div>
+    <div class="barrow" style="margin-top:8px">${bar(i.frac, 'thin')}<span class="muted small">${Math.floor(i.into)}/${Math.round(i.need)} XP</span></div>
+    ${isToday ? '' : `<div class="muted small" style="margin-top:6px">Showing ${esc(short(t))}. <button class="linkbtn" data-action="today">Back to today</button></div>`}
+    <h3>${isToday ? 'Today' : esc(short(t))} · ${doneN}/${mine.length} done</h3>
+    ${mine.length ? itemRows(mine, t) : `<div class="muted">Nothing due in ${esc(b.name)} ${isToday ? 'today' : 'that day'}.</div>`}
+    <h3>${isToday ? 'Tomorrow' : 'Next day'} · ${esc(short(tm))}</h3>
+    ${nxt.length ? `<ul>${nxt.map(it => `<li>${esc(it.t)}</li>`).join('')}</ul>` : `<div class="muted">Nothing scheduled in ${esc(b.name)}.</div>`}
+    ${wd('sec-' + b.id, `All ${esc(b.name)} skills`, tx(`${kids(b.id).length} skills · amounts and ceilings`), skills)}
+  </div>`;
+}
+
+function homeRamps() {
+  const t = viewDate, P = state.plan, tm = fromIdx(toIdx(t) + 1), ss = streamStatus(t), sp = ss.sp, wc = weekPlatformCounts(t);
+  const r = dayAB(t), v = flipAB(r), r2 = dayAB(tm), v2 = flipAB(r2);
+  const q = sp.N > 0 ? queuePreview(t, 4) : [];
+  const chips = q.map(x => `<span class="pill">${x}</span> ${esc(SLABEL[x])}`).join(' → ');
+  const types = P.types.map(x => `<span class="pill">${x.k}</span> ${esc(x.name)}`).join(' · ');
+  const rows = P.ramps.map(rm => {
+    const now = rv(rm, t), nc = nextChange(rm, t);
+    return `<div class="rrow"><span>${esc(rm.name)}</span><span><b>${now}</b> ${esc(rm.unit)}${nc ? ` <span class="muted">→ ${nc.v} on ${esc(md(nc.d))}</span>` : ''}</span></div>`;
+  }).join('');
+  const body = `<div class="rcard" style="margin-top:10px"><b>A/B days</b>
+      <div class="inl"><span class="muted" style="min-width:68px">Today</span><span class="pill k-rl">RL ${r}</span><span class="pill k-aim">Val ${v}</span></div>
+      <div class="inl"><span class="muted" style="min-width:68px">Tomorrow</span><span class="pill k-rl">RL ${r2}</span><span class="pill k-aim">Val ${v2}</span></div>
+      <div class="muted small" style="margin-top:6px">RL A: ranked 2s + situps · RL B: dribbling + pushups · Val A: ranked games</div></div>
+    <div class="rcard"><b>Stream rotation</b>
+      <div>${esc(STATE_LABEL[ss.state])}${['mandatory', 'optional'].includes(ss.state) ? ` · next ${ss.type} (${esc(SLABEL[ss.type])}) on ${ss.platform}` : ''}</div>
+      ${chips ? `<div style="margin-top:4px">Up next: ${chips}</div>` : ''}
+      <div class="muted small" style="margin-top:4px">This week ${sp.logged}/${sp.N} · TikTok ${wc.tt.used}/${wc.tt.q} · Twitch ${wc.tv.used}/${wc.tv.q}</div>
+      <div class="muted small" style="margin-top:4px">${types}</div></div>
+    <div class="rcard"><b>Ramps right now</b>${rows}</div>
+    <div class="inl"><button data-tab="ramps">Edit ramps</button></div>`;
+  return wd('w-ramps', 'Ramps overview', tx(`RL ${r} · Val ${v} · ${sp.logged}/${sp.N} streams this week`), body);
+}
+
+function renderHome() {
+  const t = viewDate, today = todayStr(), isToday = t === today, P = state.plan, rec = state.logs[t], energy = rec ? rec.energy : null;
+  const r = dayAB(t), v = flipAB(r), ss = streamStatus(t), di = dayItems(t, energy);
+  const doneN = di.items.filter(it => itemChecked(it, t)).length, nextUp = di.items.find(it => !itemChecked(it, t));
+  const isRest = restWeeks().some(w => t >= w.s && t <= w.e);
+  $('#homeStrip').innerHTML = `<div class="strip-top"><div class="strip-date">${esc(dayLabel(t))}${isToday ? '' : ' (past day)'}</div>
+      <div class="strip-pills"><span class="pill rot k-rl">RL ${r}</span><span class="pill rot k-aim">Val ${v}</span>
+        ${isRest ? '<span class="pill rot k-rest">Rest week</span>' : ''}${energy != null && energy <= 4 ? '<span class="pill rot must">Floor day</span>' : ''}</div></div>
+    <div class="barrow" style="margin-top:10px">${bar(di.items.length ? doneN / di.items.length : 0)}<span class="muted">${doneN}/${di.items.length} done</span></div>
+    <div class="strip-sub">${nextUp ? `Next: <b>${esc(nextUp.t)}</b>` : (di.items.length ? 'Everything for today is done ✓' : 'Nothing scheduled.')}</div>
+    <div class="muted small" style="margin-top:4px">Stream: ${esc(STATE_LABEL[ss.state])}${['mandatory', 'optional'].includes(ss.state) ? ` · ${ss.type} (${esc(SLABEL[ss.type])}) on ${ss.platform}` : ''}</div>
+    <div class="inl">${isToday ? '' : '<button data-action="today">Back to today</button>'}<button data-tab="today">Open Today</button></div>`;
+  const l = P.ledger[t] || {};
+  $('#compassPrev').textContent = l.cl ? `Today: “${l.cl}”` : (firstLine(state.compass) || 'Tap to read and edit');
+  $('#dailyLine').innerHTML = dailyHtml(t);
+  $('#homeRamps').innerHTML = homeRamps();
+  renderSection();
 }
 
 /* ---------- RAMPS tab ---------- */
@@ -1487,36 +1736,67 @@ function renderRamps() {
     const rows = r.w.map((x, i) => `<div class="rrow"><span>Wk ${i + 1} · ${esc(md(fromIdx(s0 + 7 * i)))} – ${esc(md(fromIdx(s0 + 7 * i + 6)))}</span>
       <input class="num" type="number" min="0" value="${x}" data-pc="rv" data-id="${id}" data-i="${i}"></div>`).join('');
     const weeksQ1 = Math.max(r.w.length, Math.ceil((q1 - s0 + 1) / 7));
-    const sum = `${esc(r.name)} <span class="muted">· now ${now} ${esc(r.unit)}${nc ? ` · ${nc.v} on ${esc(md(nc.d))}` : ''}</span>`;
-    const body = `<div class="muted" style="margin:6px 0">${esc(r.note)}</div>
+    const body = `<div class="muted" style="margin:8px 0">${esc(r.note)}</div>
       <div class="inl"><span>Starts</span><input type="date" value="${esc(r.start)}" data-pc="rs" data-id="${id}">
         <span>Before start</span><input class="num" type="number" min="0" value="${r.pre || 0}" data-pc="rp" data-id="${id}"></div>
       ${r.id === 'ed' ? `<div class="inl"><span>Weekends off from</span><input type="date" value="${esc(r.noWeekendFrom || '')}" data-pc="rn" data-id="${id}"></div>` : ''}
-      <h3>Weeks <span class="muted">(${r.w.length}; the last value holds after that)</span></h3>${rows}
+      <h3>Weeks <span class="muted" style="text-transform:none;letter-spacing:0">(${r.w.length}; the last value holds after that)</span></h3>${rows}
       <div class="inl"><button data-pa="rw" data-id="${id}" data-n="1">+ week</button><button data-pa="rw" data-id="${id}" data-n="-1">− week</button>
         <button data-pa="rq1" data-id="${id}">Extend to end of Q1</button><button data-pa="rreset" data-id="${id}">Reset to default</button></div>
-      <h3>Quick fill <span class="muted">(replaces every week)</span></h3>
+      <h3>Quick fill <span class="muted" style="text-transform:none;letter-spacing:0">(replaces every week)</span></h3>
       <div class="inl"><span>start at</span><input class="num" id="q-v-${id}" type="number" min="0" value="${r.w[0] || 0}">
         <span>up by</span><input class="num" id="q-s-${id}" type="number" value="1">
         <span>every</span><input class="num" id="q-e-${id}" type="number" min="1" value="2">
         <span>weeks, cap</span><input class="num" id="q-c-${id}" type="number" min="0" value="${Math.max(...r.w, 1)}">
         <span>for</span><input class="num" id="q-n-${id}" type="number" min="1" max="200" value="${weeksQ1}"><span>weeks</span>
         <button data-pa="fill" data-id="${id}">Fill</button></div>`;
-    return `<div class="rcard">${det('r-' + r.id, sum, body)}</div>`;
+    return wd('r-' + r.id, esc(r.name), tx(`now ${now} ${esc(r.unit)}${nc ? ` · ${nc.v} on ${esc(md(nc.d))}` : ''}`), body, { cls:'k-' + catOfRamp(r) });
   }).join('');
-  $('#rampsBox').innerHTML = `<h2 class="sec-title">Ramps and rules</h2>
-    ${rulesHtml()}<div class="muted" style="margin-bottom:8px">Everything in Plan, Calendar and Today reads from these. Open one to edit any week. You can also drag a ramp bar on the Timeline.</div>
-    <div class="inl" style="margin:0 0 8px"><span>Stream pattern override</span>
-      <input id="pat" placeholder="blank = auto from ramps, or e.g. ABAB, AABB, ABC" value="${esc(P.pattern)}" data-pc="pat" style="flex:1;min-width:160px"></div>
-    <div class="muted" style="font-size:12px;margin-bottom:8px">Letters are the stream types above. Auto mode splits each week's streams between RL and Val, with the community ramp setting how many are C.</div>${cards}`;
+
+  // rules
+  const used = {}; P.log.forEach(x => { used[x.t] = (used[x.t] || 0) + 1; });
+  const types = P.types.map(ty => `<div class="rcard"><div class="inl" style="margin:0"><b class="pill">${ty.k}</b>
+      <input value="${esc(ty.name)}" data-pc="tyn" data-k="${ty.k}" style="width:130px" aria-label="Name">
+      <label class="tgl"><input type="checkbox" data-pc="tyr" data-k="${ty.k}" ${ty.rot ? 'checked' : ''}> in the rotation</label>
+      <span class="muted">${used[ty.k] || 0} logged</span>
+      <button data-pa="tydel" data-k="${ty.k}" aria-label="Delete type">x</button></div>
+      <input value="${esc(ty.fmt)}" data-pc="tyf" data-k="${ty.k}" placeholder="What this stream is (shown as the format)" style="width:100%;margin-top:6px"></div>`).join('');
+  const free = TYPE_LETTERS.split('').find(k => !P.types.some(ty => ty.k === k));
+  const typesBody = `<div class="muted small" style="margin:8px 0">Add or rename types (an E for a game you are enjoying, say). “In the rotation” types take turns automatically; others only happen when you log them. Type C’s weekly count comes from the Community ramp. Changes apply to the whole app, past logs included.</div>
+    ${types}${free ? `<div class="inl"><button data-pa="tyadd">+ Add type ${free}</button></div>` : ''}`;
+  const cat = ITEM_CATALOG.map(([k, l]) => `<label class="tgl" style="min-width:48%"><input type="checkbox" data-pc="hide" data-k="${k}" ${P.hide.includes(k) ? '' : 'checked'}> ${esc(l)}</label>`).join('');
+  const catBody = `<div class="muted small" style="margin:8px 0">Untick to hide a built-in item. Amounts for the skills come from their ceilings and the ramps above. Your own items are worth +${XP_PER_NODE_DAY} XP to the branch you pick.</div>
+    <div class="inl" style="margin:0">${cat}</div>`;
+  const brs = ofType('branch');
+  const cust = P.custom.map(c => `<div class="inl"><input value="${esc(c.t)}" data-pc="cut" data-id="${esc(c.id)}" style="flex:1;min-width:140px" aria-label="Item">
+      <select data-pc="cub" data-id="${esc(c.id)}">${brs.map(b => `<option value="${esc(b.id)}" ${b.id === c.branch ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
+      <select data-pc="cuw" data-id="${esc(c.id)}"><option value="" ${!c.when ? 'selected' : ''}>every day</option><option value="A" ${c.when === 'A' ? 'selected' : ''}>RL A days</option><option value="B" ${c.when === 'B' ? 'selected' : ''}>RL B days</option></select>
+      <button data-pa="cudel" data-id="${esc(c.id)}" aria-label="Delete">x</button></div>`).join('');
+  const custBody = `${cust || '<div class="muted" style="margin-top:8px">None yet.</div>'}
+    <div class="inl"><input id="cu-t" placeholder="New item (e.g. Pushups 30)" style="flex:1;min-width:140px">
+      <select id="cu-b">${brs.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>
+      <select id="cu-w"><option value="">every day</option><option value="A">RL A days</option><option value="B">RL B days</option></select>
+      <button data-pa="cuadd">Add</button></div>`;
+  const patBody = `<div class="inl"><input id="pat" placeholder="blank = auto from ramps, or e.g. ABAB, AABB, ABC" value="${esc(P.pattern)}" data-pc="pat" style="flex:1;min-width:160px"></div>
+    <div class="muted small" style="margin-top:6px">Letters are the stream types above. Auto mode splits each week’s streams between RL and Val, with the community ramp setting how many are C.</div>`;
+
+  $('#rampsBox').innerHTML = `<h2 class="sec-title">Ramps</h2>
+    <div class="muted small" style="margin-bottom:8px">Everything in Today, Calendar and the Home overview reads from these. Open one to edit any week. You can also drag a ramp bar on the Timeline.</div>
+    ${cards}
+    <h2 class="sec-title" style="margin-top:18px">Rules</h2>
+    ${wd('ru-types', 'Stream types', tx(P.types.map(ty => `${ty.k} ${esc(ty.name)}`).join(' · ')), typesBody)}
+    ${wd('ru-pat', 'Stream pattern override', tx(P.pattern ? esc(P.pattern) : 'Auto (from ramps)'), patBody)}
+    ${wd('ru-items', 'Checklist items', tx(`${ITEM_CATALOG.filter(([k]) => !P.hide.includes(k)).length} shown · ${ITEM_CATALOG.filter(([k]) => P.hide.includes(k)).length} hidden`), catBody)}
+    ${wd('ru-custom', 'My own items', tx(`${P.custom.length} item${P.custom.length === 1 ? '' : 's'}`), custBody)}`;
 }
 
 /* ---------- TABS ---------- */
-const TABS = [['today', 'Today'], ['tree', 'Tree'], ['timeline', 'Timeline'], ['milestones', 'Milestones'], ['calendar', 'Calendar'], ['ramps', 'Ramps']];
-let TAB = 'today'; try { TAB = localStorage.getItem('skilltree.tab') || 'today'; } catch (e) {}
-if (!TABS.some(x => x[0] === TAB)) TAB = 'today';
+const TABS = [['home', 'Home'], ['today', 'Today'], ['timeline', 'Timeline'], ['milestones', 'Milestones'], ['calendar', 'Calendar'], ['ramps', 'Ramps']];
+let TAB = 'home'; try { TAB = localStorage.getItem('skilltree.tab') || 'home'; } catch (e) {}
+if (TAB === 'tree') TAB = 'home';
+if (!TABS.some(x => x[0] === TAB)) TAB = 'home';
 function renderTabs() {
-  $('#tabs').innerHTML = TABS.map(([k, l]) => `<button class="${k === TAB ? 'sel' : ''}" data-tab="${k}">${l}</button>`).join('');
+  $('#tabs').innerHTML = TABS.map(([k, l]) => `<button class="${k === TAB ? 'sel' : ''}" data-tab="${k}" ${k === TAB ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   document.querySelectorAll('.tabpane').forEach(p => p.classList.toggle('on', p.dataset.pane === TAB));
 }
 
@@ -1530,13 +1810,45 @@ function msRow(m) {
     <span class="muted when">${esc(whenTxt(m.d))}</span>
     <button data-pa="msdel" data-id="${esc(m.id)}" aria-label="Delete">x</button></div>`;
 }
-const addMsForm = d => `<div class="inl"><input type="date" id="ms-d" value="${esc(d || todayStr())}"><input id="ms-t" placeholder="New milestone" style="flex:1;min-width:140px"><button data-pa="msadd">Add</button></div>`;
+const addMsForm = d => `<div class="inl"><input type="date" data-msd value="${esc(d || todayStr())}"><input data-mst placeholder="New milestone" style="flex:1;min-width:140px"><button data-pa="msadd">Add</button></div>`;
 
 /* ---------- TIMELINE tab ---------- */
+/* Colors: every milestone, ramp and branch gets a category (the key above the timeline).
+   Ramps and branches are matched by id. Milestones have no category field (the data format stays the same),
+   so they are matched by the words in their text, first rule wins. Edit MS_RULES / RAMP_CAT to re-color things. */
+const CATS = [['health', 'Health'], ['body', 'Body'], ['mind', 'Mind'], ['aim', 'Aim'], ['rl', 'Rocket League'],
+              ['content', 'Content'], ['work', 'Work & money'], ['rest', 'Rest weeks'], ['other', 'Other']];
+const RAMP_CAT = { rl1:'rl', tt:'content', ttv:'content', com:'content', ed:'content', cba:'content', cbm:'content', job:'work' };
+const MS_RULES = [
+  [/rest week/i, 'rest'],
+  [/go\/no-go|job search|employment|\bppt\b|holiday hours|cash|income/i, 'work'],
+  [/ortho|jaw|surgeon|achilles|\bpt\b|vision|dental|contacts|insurance|anthem|doctor/i, 'health'],
+  [/checkpoint|followers/i, 'content'],
+  [/pop reset|\brl\b|1s games|rocket/i, 'rl'],
+  [/\baim|okiaim|valorant|\bval\b/i, 'aim'],
+  [/posture|sleep|walk|exercise|outside|daylight|workout|gym/i, 'body'],
+  [/meditat|therapy|mindset|tilt|compass|breaks/i, 'mind'],
+  [/stream|video|series|tiktok|twitch|edit|minecraft|dark souls|disc golf|documentary|ko-fi|discord|offer|tutorial|community|coaching|replay|checkpoint|launch|followers|content|publish/i, 'content']
+];
+const catOfText = s => { for (const [re, k] of MS_RULES) if (re.test(s || '')) return k; return 'other'; };
+const catOfRamp = r => RAMP_CAT[r.id] || catOfText(r.name);
+const catOfBranch = id => ['aim', 'rl', 'content', 'body', 'mind'].includes(id) ? id : 'other';
+
+// rest weeks = the Monday-Sunday week of every milestone that says "rest week"
+function restWeeks() {
+  const seen = new Set(), out = [];
+  for (const m of state.plan.ms) {
+    if (catOfText(m.t) !== 'rest') continue;
+    const mi = weekStart(toIdx(m.d)); if (seen.has(mi)) continue; seen.add(mi);
+    out.push({ s: fromIdx(mi), e: fromIdx(mi + 6), t: m.t, id: m.id });
+  }
+  return out.sort((a, b) => a.s < b.s ? -1 : 1);
+}
+
 const TLK = 'skilltree.tl';
-let TL = { zoom:1.1, sel:null, show:{ goals:true, quarters:true, ramps:true, ms:true } };
-try { const o = JSON.parse(localStorage.getItem(TLK)); if (o) { TL.zoom = clamp(Number(o.zoom) || 1.1, 0.3, 4); Object.assign(TL.show, o.show || {}); } } catch (e) {}
-const saveTL = () => { try { localStorage.setItem(TLK, JSON.stringify({ zoom:TL.zoom, show:TL.show })); } catch (e) {} };
+let TL = { zoom:1.1, sel:null, show:{ goals:true, quarters:true, ramps:true, ms:true, rest:true }, hide:{} };
+try { const o = JSON.parse(localStorage.getItem(TLK)); if (o) { TL.zoom = clamp(Number(o.zoom) || 1.1, 0.3, 4); Object.assign(TL.show, o.show || {}); if (o.hide && typeof o.hide === 'object') TL.hide = o.hide; } } catch (e) {}
+const saveTL = () => { try { localStorage.setItem(TLK, JSON.stringify({ zoom:TL.zoom, show:TL.show, hide:TL.hide })); } catch (e) {} };
 let tlScroll = null, tlSuppress = false;
 
 function quarters() {
@@ -1554,21 +1866,26 @@ function renderTimeline() {
   const t = todayStr(), z = TL.zoom, s0 = toIdx(START), e0 = toIdx(TL_END), W = Math.round((e0 - s0 + 1) * z);
   const X = d => Math.round((toIdx(d) - s0) * z);
   const P = state.plan, goals = goalMarks(), qs = quarters();
+  const ramps = P.ramps.filter(r => !TL.hide[catOfRamp(r)]);
+  const mss = P.ms.filter(m => m.d >= START && m.d <= TL_END && !TL.hide[catOfText(m.t)]).sort((a, b) => a.d < b.d ? -1 : 1);
   let y = 50, yG = 0, yM = 0, yR = 0;
   if (TL.show.goals) { yG = y; y += 40; }
   if (TL.show.ms) { yM = y + 4; y += 60; }
-  if (TL.show.ramps) { yR = y + 4; y += P.ramps.length * 18 + 10; }
+  if (TL.show.ramps) { yR = y + 4; y += ramps.length * 18 + 10; }
   const H = Math.max(y, 120);
 
   let c = '';
-  // sections between goal markers
   let prev = START;
   goals.forEach((g, i) => {
     const x1 = X(prev), x2 = X(g.end);
     c += `<div class="tlband ${i % 2 ? 'b1' : ''}" style="left:${x1}px;width:${Math.max(0, x2 - x1)}px"></div>`;
     prev = g.end;
   });
-  // year labels + quarter boxes + month ticks
+  // rest weeks: a striped column over the whole week
+  if (TL.show.rest && !TL.hide.rest) restWeeks().forEach(w => {
+    if (w.e < START || w.s > TL_END) return;
+    c += `<div class="tlrest" title="Rest week: ${esc(md(w.s))} – ${esc(md(w.e))}" style="left:${X(w.s < START ? START : w.s)}px;width:${Math.max(4, Math.round(7 * z))}px"></div>`;
+  });
   for (let yr = 2026; yr <= 2030; yr++) { const d = `${yr}-01-01`; c += `<div class="tlyr" style="left:${Math.max(2, X(d < START ? START : d))}px">${yr}</div>`; }
   if (TL.show.quarters) qs.forEach(Q => {
     const x1 = X(Q.s), w = Math.max(10, X(Q.e) - x1 + z);
@@ -1578,37 +1895,35 @@ function renderTimeline() {
     const d = `${yr}-${pad(m + 1)}-01`; if (d < START || d > TL_END) continue;
     c += `<i class="tlm" style="left:${X(d)}px"></i>`;
   }
-  // goal markers
   if (TL.show.goals) goals.forEach(g => {
     const x = X(g.end);
     c += `<div class="tlline" style="left:${x}px"></div>`;
     c += `<div class="tlflag ${TL.sel === 'g:' + g.id ? 'sel' : ''}" data-tl="g:${g.id}" style="right:${W - x}px;top:${yG}px">${esc(g.label)}</div>`;
   });
-  // milestones + events
   if (TL.show.ms) {
-    P.ms.slice().sort((a, b) => a.d < b.d ? -1 : 1).forEach((m, i) => {
-      if (m.d < START || m.d > TL_END) return;
-      c += `<div class="tlms ${m.done ? 'done' : ''} ${TL.sel === 'm:' + m.id ? 'sel' : ''}" data-tl="m:${esc(m.id)}" data-drag="ms:${esc(m.id)}"
+    mss.forEach((m, i) => {
+      c += `<div class="tlms k-${catOfText(m.t)} ${m.done ? 'done' : ''} ${TL.sel === 'm:' + m.id ? 'sel' : ''}" data-tl="m:${esc(m.id)}" data-drag="ms:${esc(m.id)}"
         title="${esc(m.d + ': ' + m.t)}" style="left:${X(m.d) - 6}px;top:${yM + (i % 3) * 18}px"></div>`;
     });
-    P.evs.forEach(e => { if (e.d >= START && e.d <= TL_END) c += `<div class="tlev" title="${esc(e.d + ': ' + e.t)}" style="left:${X(e.d) - 5}px;top:${yM + 54}px"></div>`; });
+    P.evs.forEach(e => { if (e.d >= START && e.d <= TL_END && !TL.hide[catOfText(e.t)]) c += `<div class="tlev k-${catOfText(e.t)}" title="${esc(e.d + ': ' + e.t)}" style="left:${X(e.d) - 5}px;top:${yM + 54}px"></div>`; });
   }
-  // ramps
-  if (TL.show.ramps) P.ramps.forEach((r, i) => {
+  if (TL.show.ramps) ramps.forEach((r, i) => {
     const x1 = Math.max(0, X(r.start)), len = Math.round(r.w.length * 7 * z), w = Math.max(8, Math.min(len, W - x1));
     const top = yR + i * 18;
-    c += `<div class="tlr" data-tl="r:${esc(r.id)}" data-drag="ramp:${esc(r.id)}" title="${esc(r.name + ' from ' + r.start)}" style="left:${x1}px;width:${w}px;top:${top}px">${esc(r.name)}</div>`;
-    if (x1 + w < W) c += `<div class="tlr hold" style="left:${x1 + w}px;width:${W - x1 - w}px;top:${top}px"></div>`;
+    c += `<div class="tlr k-${catOfRamp(r)}" data-tl="r:${esc(r.id)}" data-drag="ramp:${esc(r.id)}" title="${esc(r.name + ' from ' + r.start)}" style="left:${x1}px;width:${w}px;top:${top}px">${esc(r.name)}</div>`;
+    if (x1 + w < W) c += `<div class="tlr hold k-${catOfRamp(r)}" style="left:${x1 + w}px;width:${W - x1 - w}px;top:${top}px"></div>`;
   });
   if (t >= START && t <= TL_END) c += `<div class="tltoday" style="left:${X(t)}px" title="Today"></div>`;
 
   const sc0 = $('#tlScroll'); if (sc0) tlScroll = sc0.scrollLeft;
   const tg = (k, l) => `<label class="tgl"><input type="checkbox" data-pc="tlshow" data-k="${k}" ${TL.show[k] ? 'checked' : ''}> ${l}</label>`;
+  const legend = CATS.map(([k, l]) => `<button class="lg k-${k} ${TL.hide[k] ? 'off' : ''}" data-pa="tlcat" data-k="${k}" aria-pressed="${TL.hide[k] ? 'false' : 'true'}"><i></i>${l}</button>`).join('');
   $('#timelineBox').innerHTML = `<h2 class="sec-title">Timeline <span style="text-transform:none;letter-spacing:0">(${esc(md(START))} 2026 to Dec 2030)</span></h2>
-    <div class="inl" style="margin:0 0 8px">${tg('goals', 'Goals')}${tg('quarters', 'Quarters')}${tg('ms', 'Milestones')}${tg('ramps', 'Ramps')}
+    <div class="legend" aria-label="Color key">${legend}</div>
+    <div class="inl" style="margin:0 0 8px">${tg('goals', 'Goals')}${tg('quarters', 'Quarters')}${tg('ms', 'Milestones')}${tg('ramps', 'Ramps')}${tg('rest', 'Rest weeks')}
       <span class="sp"></span><button data-pa="tlz" data-n="0.8" aria-label="Zoom out">−</button><button data-pa="tlz" data-n="1.25" aria-label="Zoom in">+</button>
       <button data-pa="tltoday">Today</button></div>
-    <div class="muted" style="font-size:12px;margin-bottom:6px">Tap a quarter, goal, milestone or ramp. Drag a milestone dot or a ramp bar sideways to move it; the Calendar, Plan and ceilings follow. <span id="tlStatus"></span></div>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">Tap a color in the key to hide or show it. Tap a quarter, goal, milestone or ramp. Drag a milestone dot or a ramp bar sideways to move it; the Calendar, Today and ceilings follow. <span id="tlStatus"></span></div>
     <div class="tl-scroll" id="tlScroll"><div class="tl-canvas" style="width:${W}px;height:${H}px">${c}</div></div>
     <div id="tlDetail">${tlDetail()}</div>`;
   const sc = $('#tlScroll');
@@ -1638,6 +1953,7 @@ function tlDetail() {
     const rampRows = P.ramps.map(r => { const a = rv(r, Q.s), b = rv(r, Q.e); return `<div class="rrow"><span>${esc(r.name)}</span><span>${a === b ? a : a + ' → ' + b} ${esc(r.unit)}</span></div>`; }).join('');
     return `<div class="pbox"><h3 style="margin-top:0">${esc(Q.label)} · ${esc(md(Q.s))} – ${esc(md(Q.e))}</h3>
       ${goalsIn.length ? `<div>Goal in this quarter: ${goalsIn.map(g => `<b>${esc(g.label)}</b>`).join(', ')}</div>` : ''}
+      ${restWeeks().filter(w => w.e >= Q.s && w.s <= Q.e).length ? `<div>Rest weeks: ${restWeeks().filter(w => w.e >= Q.s && w.s <= Q.e).map(w => `<b>${esc(md(w.s))} – ${esc(md(w.e))}</b>`).join(', ')}</div>` : ''}
       <div class="muted">Streams per week: ${weekTarget(mon0)} → ${weekTarget(mon1)} (TikTok ${rampOn('tt', mon0)} → ${rampOn('tt', mon1)}, Twitch ${rampOn('ttv', mon0)} → ${rampOn('ttv', mon1)})</div>
       <h3>Month focus</h3>${months.map(mm => { const k = `${mm.y}-${pad(mm.m + 1)}`; return `<div class="inl"><b style="min-width:110px">${esc(monthName(mm.y, mm.m))}</b><input style="flex:1;min-width:140px" value="${esc(P.mf[k] || '')}" placeholder="Focus for the month" data-pc="mf" data-k="${k}"></div>`; }).join('')}
       <h3>What the ramps are doing</h3>${rampRows}
@@ -1697,31 +2013,32 @@ function renderMilestones() {
   const t = todayStr(), P = state.plan;
   let list = P.ms.slice().sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   const doneN = P.ms.filter(m => m.done).length, late = P.ms.filter(m => !m.done && m.d < t).length;
+  const nxt = list.find(m => !m.done);
   if (MSF === 'up') list = list.filter(m => !m.done);
   else if (MSF === 'done') list = list.filter(m => m.done);
   const groups = {};
   list.forEach(m => { const k = m.d.slice(0, 7); (groups[k] = groups[k] || []).push(m); });
   const flt = (k, l) => `<button class="${MSF === k ? 'sel' : ''}" data-pa="msf" data-k="${k}">${l}</button>`;
-  const body = Object.keys(groups).sort().map(k => {
+  const months = Object.keys(groups).sort().map((k, i) => {
     const [yy, mm] = k.split('-').map(Number);
-    return `<h3>${esc(monthName(yy, mm - 1))} <span class="muted" style="font-weight:400">· ${esc(P.mf[k] || 'no focus set')}</span></h3>${groups[k].map(msRow).join('')}`;
-  }).join('') || '<div class="muted">Nothing here.</div>';
+    return wd('ms-m-' + k, esc(monthName(yy, mm - 1)), tx(`${groups[k].length} · ${esc(P.mf[k] || 'no focus set')}`), groups[k].map(msRow).join(''), { open: i === 0 });
+  }).join('') || '<div class="muted" style="margin-top:8px">Nothing here.</div>';
+  const main = `<div class="inl">${flt('up', 'Upcoming')}${flt('all', 'All')}${flt('done', 'Done')}</div>
+    <div class="inl"><b>Add</b></div>${addMsForm()}
+    <div style="margin-top:8px">${months}</div>`;
   const ideas = P.ideas.length ? P.ideas.map(x => `<div class="rrow"><span>${x.p ? '★ ' : ''}<span class="muted">${esc(x.g)}</span> ${esc(x.t)}</span>
       <span><button data-pa="istar" data-id="${esc(x.id)}">★</button><button data-pa="idel" data-id="${esc(x.id)}">x</button></span></div>`).join('')
     : '<div class="muted">Nothing yet. Dump freely.</div>';
+  const focus = `<div class="muted small" style="margin:8px 0">Shown on the timeline quarters and the calendar.</div>` +
+    [0, 1, 2, 3, 4, 5, 6].map(i => { const d = fromIdx(toIdx(t.slice(0, 7) + '-01') + 31 * i); const k = d.slice(0, 7); const [yy, mm] = k.split('-').map(Number);
+      return `<div class="inl"><b style="min-width:120px">${esc(monthName(yy, mm - 1))}</b><input style="flex:1;min-width:140px" value="${esc(P.mf[k] || '')}" placeholder="Focus" data-pc="mf" data-k="${k}"></div>`; }).join('');
+  const ideasBody = `<div class="inl"><input id="it" placeholder="Dump an idea" style="flex:1;min-width:140px"><select id="ig"><option>Series</option><option>Content</option><option>Community</option><option>Stream</option><option>Life</option><option>Other</option></select><button data-pa="iadd">Add</button></div>
+    <div style="margin-top:6px">${ideas}</div>`;
   $('#msBox').innerHTML = `<h2 class="sec-title">Milestones</h2>
-    <div>${doneN}/${P.ms.length} done${late ? ` · <b>${late} overdue</b>` : ''}</div>
-    <div class="inl">${flt('up', 'Upcoming')}${flt('all', 'All')}${flt('done', 'Done')}</div>
-    <div class="pbox"><b>Add a milestone</b>${addMsForm()}</div>
-    ${body}
-    <h3>Month focus</h3><div class="muted" style="font-size:12px">Shown on the timeline quarters and the calendar. Edit it on any month above (via Timeline), or here.</div>
-    ${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = fromIdx(toIdx(t.slice(0, 7) + '-01') + 31 * i); const k = d.slice(0, 7); const [yy, mm] = k.split('-').map(Number);
-      return `<div class="inl"><b style="min-width:120px">${esc(monthName(yy, mm - 1))}</b><input style="flex:1;min-width:140px" value="${esc(P.mf[k] || '')}" placeholder="Focus" data-pc="mf" data-k="${k}"></div>`; }).join('')}
-    <h3>Ideas inbox <span class="muted" style="font-weight:400">(not shown daily; star at most one to promote)</span></h3>
-    <div class="inl"><input id="it" placeholder="Dump an idea" style="flex:1;min-width:140px"><select id="ig"><option>Series</option><option>Content</option><option>Community</option><option>Stream</option><option>Life</option><option>Other</option></select><button data-pa="iadd">Add</button></div>
-    <div style="margin-top:6px">${ideas}</div>
-    <h3>Side quests <span class="muted" style="font-weight:400">(one per Sunday from Jan 3, one per line)</span></h3>
-    <textarea rows="4" style="width:100%" data-pc="sq">${esc(P.sq.join('\n'))}</textarea>`;
+    ${wd('ms-main', 'Milestones', tx(`${doneN}/${P.ms.length} done${late ? ` · ${late} overdue` : ''}${nxt ? ` · next: ${esc(md(nxt.d))} ${esc(nxt.t)}` : ''}`), main, { open:true })}
+    ${wd('ms-focus', 'Month focus', tx(esc(P.mf[t.slice(0, 7)] || 'No focus set for this month')), focus)}
+    ${wd('ms-ideas', 'Ideas inbox', tx(`${P.ideas.length} idea${P.ideas.length === 1 ? '' : 's'} · not shown daily; star at most one to promote`), ideasBody)}
+    ${wd('ms-sq', 'Side quests', tx(`${P.sq.length} in the queue · one per Sunday from Jan 3`), `<div class="muted small" style="margin:8px 0">One per line.</div><textarea rows="4" style="width:100%" data-pc="sq">${esc(P.sq.join('\n'))}</textarea>`)}`;
 }
 
 /* ---------- CALENDAR tab ---------- */
@@ -1784,17 +2101,20 @@ function renderPace() {
     At your current pace: Lv ${lvlOf(per * T.days1)} after ${T.days1} days, Lv ${lvlOf(per * T.days2)} after ${T.days2}.`;
 }
 
-function renderPlanAll() { renderTabs(); renderPlan(); renderRamps(); renderTimeline(); renderMilestones(); renderCalendar(); renderPace(); }
+function renderPlanAll() { renderTabs(); renderHome(); renderPlan(); renderRamps(); renderTimeline(); renderMilestones(); renderCalendar(); renderPace(); }
 
 /* ---------- events ---------- */
 document.addEventListener('toggle', e => {
-  const k = e.target.dataset && e.target.dataset.k;
-  if (k) { if (e.target.open) OPENK.add(k); else OPENK.delete(k); }
+  const el = e.target, k = el.dataset && el.dataset.k;
+  if (!k || !el.classList || !el.classList.contains('wd')) return;
+  if (el.open === (el.dataset.d === '1')) delete OPEN[k]; else OPEN[k] = el.open;     // only remember what differs from the default
+  try { localStorage.setItem(OPENLS, JSON.stringify(OPEN)); } catch (x) {}
+  if (el.open) { el.querySelectorAll('.level .note').forEach(autosize); requestAnimationFrame(drawEdges); }
 }, true);
 
 document.addEventListener('click', async e => {
   const tb = e.target.closest('[data-tab]');
-  if (tb) { TAB = tb.dataset.tab; try { localStorage.setItem('skilltree.tab', TAB); } catch (x) {} renderTabs(); requestAnimationFrame(drawEdges); return; }
+  if (tb) { TAB = tb.dataset.tab; try { localStorage.setItem('skilltree.tab', TAB); } catch (x) {} renderTabs(); window.scrollTo(0, 0); requestAnimationFrame(drawEdges); return; }
   const tl = e.target.closest('[data-tl]');
   if (tl) { if (tlSuppress) return; TL.sel = tl.dataset.tl; renderTimeline(); return; }
   const el = e.target.closest('[data-pa]'); if (!el) return;
@@ -1864,8 +2184,17 @@ document.addEventListener('click', async e => {
     case 'tlz': TL.zoom = clamp(TL.zoom * Number(el.dataset.n), 0.3, 4); saveTL(); tlScroll = null; renderTimeline(); break;
     case 'tltoday': { const sc = $('#tlScroll'); sc.scrollLeft = Math.max(0, Math.round((toIdx(t) - toIdx(START)) * TL.zoom) - 140); break; }
     case 'msf': MSF = el.dataset.k; renderMilestones(); break;
+    case 'tlcat': { const k = el.dataset.k; if (TL.hide[k]) delete TL.hide[k]; else TL.hide[k] = true; saveTL(); renderTimeline(); break; }
+    case 'pickline': {
+      const parts = String(state.compass || '').split(/\n+/).flatMap(s => s.split(/(?<=[.!?])\s+/)).map(s => s.trim()).filter(s => s.length > 3);
+      if (!parts.length) { toast('Write something in your compass first.'); break; }
+      const l = P.ledger[t] = P.ledger[t] || {};
+      let pick = parts[Math.floor(Math.random() * parts.length)];
+      if (parts.length > 1 && pick === l.cl) pick = parts[(parts.indexOf(pick) + 1) % parts.length];
+      l.cl = pick.slice(0, 200); save(); renderAll(); break;
+    }
     case 'msadd': {
-      const dd = $('#ms-d').value, tx = $('#ms-t').value.trim();
+      const box = el.closest('.inl'), dd = box.querySelector('[data-msd]').value, tx = box.querySelector('[data-mst]').value.trim();
       if (dd && tx) { P.ms.push({ id:uid(), d:dd, t:tx.slice(0, 200), done:false }); save(); renderAll(); toast('Milestone added.'); } else toast('Add a date and some text.');
       break;
     }
@@ -1910,7 +2239,15 @@ document.addEventListener('change', e => {
   save(); renderAll();
 });
 
-$('#identity').addEventListener('input', e => { state.identity = e.target.value; save(); });
+$('#identity').addEventListener('input', e => { state.identity = e.target.value; save(); $('#identityPrev').textContent = firstLine(state.identity); });
+// "Today's line" and "one thing I did well" save as you type, by date (inside plan.ledger).
+document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.pc;
+  if (k !== 'cl' && k !== 'cw') return;
+  const l = state.plan.ledger[viewDate] = state.plan.ledger[viewDate] || {};
+  l[k] = e.target.value; save();
+  if (k === 'cl') $('#compassPrev').textContent = l.cl ? `Today: “${l.cl}”` : (firstLine(state.compass) || 'Tap to read and edit');
+});
 
 /* =====================================================================
    EDITOR DIALOG (add / rename / delete nodes)
@@ -2178,6 +2515,7 @@ async function initFile() {
 const shiftDay = k => { viewDate = fromIdx(Math.min(toIdx(viewDate) + k, tIdx())); renderAll(); };
 
 document.addEventListener('click', e => {
+  const dm = $('#dataMenu'); if (dm && dm.open && !e.target.closest('#dataMenu')) dm.open = false;
   const el = e.target.closest('[data-action]'); if (!el) return;
   const a = el.dataset.action, id = el.dataset.id;
   switch (a) {
@@ -2192,6 +2530,8 @@ document.addEventListener('click', e => {
     case 'newskill':  openEditor(null, { type:'skill', parent: el.dataset.parent, period:'day', unit:'min', target:10 }); break;
     case 'newbranch': openEditor(null, { type:'branch', feeds:null }); break;
     case 'newtrait':  openEditor(null, { type:'trait', due:'', note:'' }); break;
+    case 'section': SEC = id; renderHome(); break;
+    case 'secback': SEC = null; renderHome(); requestAnimationFrame(drawEdges); break;
     case 'theme':   cycleTheme(); break;
     case 'export':  exportData(); break;
     case 'import':  $('#importFile').click(); break;
@@ -2223,7 +2563,7 @@ $('#editorForm').addEventListener('submit', e => {
   // "cancel" falls through and the dialog closes by itself
 });
 
-$('#compass').addEventListener('input', e => { state.compass = e.target.value; save(); });
+$('#compass').addEventListener('input', e => { state.compass = e.target.value; save(); const l = state.plan.ledger[viewDate] || {}; if (!l.cl) $('#compassPrev').textContent = firstLine(state.compass) || 'Tap to read and edit'; });
 
 document.addEventListener('input', e => { if (e.target.matches('.level .note')) autosize(e.target); });
 window.addEventListener('resize', () => { drawEdges(); layoutAvatar(); document.querySelectorAll('.level .note').forEach(autosize); });
@@ -2243,6 +2583,7 @@ document.addEventListener('visibilitychange', () => {
 let savedTheme = 'auto'; try { savedTheme = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
 applyTheme(savedTheme);
 $('#compass').value = state.compass; $('#identity').value = state.identity;
+document.querySelectorAll('details.wd[data-k]').forEach(el => { el.open = isOpen(el.dataset.k, el.dataset.d === '1'); });
 document.querySelectorAll('#avatar img').forEach(i => { i.src = window.AVATAR_SRC; });
 layoutAvatar();
 renderAll();
