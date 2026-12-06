@@ -366,7 +366,7 @@ input[type=checkbox]{accent-color:var(--pinkEdge);width:18px;height:18px;flex:0 
   .top{padding-left:12px;padding-right:12px}
   .tabs{position:fixed;top:auto;left:0;right:0;bottom:0;max-width:none;margin:0;z-index:15;flex-wrap:nowrap;gap:4px;
     padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--bg);backdrop-filter:none;border-top:1px solid var(--line)}
-  .tabs button{flex:1 1 0;min-width:0;padding:9px 0;font-size:10.5px;letter-spacing:-.1px;border-radius:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tabs button{font-size:12px;border-radius:10px;white-space:nowrap}
   #toast{bottom:calc(78px + env(safe-area-inset-bottom))}
   .msrow{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"c d x" "t t t" "w w w"}
   .msrow>:nth-child(1){grid-area:c}.msrow>:nth-child(2){grid-area:d}.msrow>:nth-child(3){grid-area:t}
@@ -377,6 +377,39 @@ input[type=checkbox]{accent-color:var(--pinkEdge);width:18px;height:18px;flex:0 
   .sk-ctl{justify-content:flex-start}
   .menu-pop{right:auto;left:0}
   dialog{width:94vw}
+}
+
+/* ===================== Goals tab ===================== */
+.gtog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.gtog button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;font-weight:600}
+.gpct{font-size:11px;font-weight:400;opacity:.8}
+.gnav{display:flex;align-items:center;gap:8px}
+.gnl{flex:1;min-width:0;text-align:center}
+.grest{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border-radius:10px;border:1px dashed var(--k-rest-i);
+  background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--k-rest-i) 22%,transparent) 0 2px,transparent 2px 8px)}
+.glist{margin-top:10px}
+.gi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:start;padding:10px 4px;border-top:1px solid var(--line)}
+.gi.rest{border-left:4px solid var(--k-rest-i);padding-left:8px;
+  background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--k-rest-i) 16%,transparent) 0 2px,transparent 2px 8px)}
+.gck{width:24px;height:24px;margin-top:6px}
+.gt{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 0;font-weight:600;font-size:15px;line-height:1.35;white-space:normal}
+.gi.done .gt{text-decoration:line-through;color:var(--muted);font-weight:400}
+.gm{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:2px}
+.gm .chip{margin:0}
+.chip.late{color:var(--danger);border-color:var(--danger)}
+.chip.gcar{border-color:var(--pinkEdge);color:var(--fg);background:color-mix(in srgb,var(--pink) 30%,transparent)}
+.chip.glink{border-style:dashed}
+.ga{display:flex;gap:4px}
+.ga button{min-width:40px;min-height:40px;padding:0}
+@media (max-width:700px){
+  .gi{grid-template-columns:auto minmax(0,1fr)}
+  .ga{grid-column:2;justify-content:flex-start}
+  .ga button{min-width:48px;min-height:44px}
+  .gck{width:28px;height:28px}
+  .gt{font-size:16px}
+  .tabs{overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{flex:1 0 auto;padding:9px 9px;overflow:visible;text-overflow:clip}
 }
 </style>
 </head>
@@ -460,12 +493,16 @@ input[type=checkbox]{accent-color:var(--pinkEdge);width:18px;height:18px;flex:0 
     </details>
   </div>
 
+  <!-- GOALS -->
+  <div class="tabpane narrow" data-pane="goals"><section id="goalsBox"></section></div>
+
   <div class="tabpane" data-pane="timeline"><section id="timelineBox" class="card"></section></div>
   <div class="tabpane narrow" data-pane="milestones"><section id="msBox"></section></div>
   <div class="tabpane" data-pane="calendar"><section id="calBox" class="card"></section></div>
   <div class="tabpane narrow" data-pane="ramps"><section id="rampsBox"></section></div>
 </main>
 
+<dialog id="goalDlg"><form id="goalForm" method="dialog"></form></dialog>
 <dialog id="editor"><form id="editorForm" method="dialog"></form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -626,11 +663,71 @@ const DEFAULT_MS = () => [
 const DEFAULT_MF = () => ({ '2026-12':'Walks + daylight after work', '2027-01':'Posture (exercise type still to decide)', '2027-02':'Sleep schedule earlier', '2027-03':'Get outside, see people', '2027-04':'Offers: replay reviews' });
 const DEFAULT_SQ = () => ['Jaw: pick surgeon, cost estimate, Anthem pre-auth', 'Employment agreement: outside-activities clause', 'Vision and dental (when stable)', 'Contacts refund (due March)'];
 
+/* ---------- GOALS: period helpers + saved-data cleanup (plan.gl) ----------
+   Saved as plan.gl = { items:[my goals], ov:{ autoId:{done,hide,ord} }, seeded }.
+   Old saves have no plan.gl: sanitizeGoals() gives them a safe empty default (plus the one-time seed below). */
+const GLEVELS = ['year', 'quarter', 'month', 'week'];            // top -> bottom; a goal's parent is the next level up
+const GNAME = { year:'Year', quarter:'Quarter', month:'Month', week:'Week' };
+const FRESH = new WeakSet();                                       // goal blocks that were just created (so we save them once)
+const GOAL_SEED = ['Write yearly goals for my job', 'Amazon returns (headphones and mousepad)', 'Buy a new mousepad',
+  'Clean room', 'Edit and polish the powershot video', 'Update the compass'];
+function gKey(lv, d) {                                             // the period of a level that contains date d
+  if (lv === 'week') return fromIdx(weekStart(toIdx(d)));
+  if (lv === 'month') return d.slice(0, 7);
+  if (lv === 'quarter') return `${d.slice(0, 4)}-Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}`;
+  return d.slice(0, 4);
+}
+function gRange(lv, key) {                                         // [first day, last day] of a period
+  if (lv === 'week') return [key, fromIdx(toIdx(key) + 6)];
+  if (lv === 'month') { const y = +key.slice(0, 4), m = +key.slice(5, 7) - 1; return [`${key}-01`, fromIdx(Math.round(Date.UTC(y, m + 1, 0) / DAY))]; }
+  if (lv === 'quarter') { const y = +key.slice(0, 4), q = +key.slice(6); return [`${y}-${pad(q * 3 - 2)}-01`, fromIdx(Math.round(Date.UTC(y, q * 3, 0) / DAY))]; }
+  return [`${key}-01-01`, `${key}-12-31`];
+}
+function gShift(lv, key, n) {
+  if (lv === 'week') return fromIdx(toIdx(key) + 7 * n);
+  if (lv === 'month') { let y = +key.slice(0, 4), m = +key.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return `${y}-${pad(m + 1)}`; }
+  if (lv === 'quarter') { let y = +key.slice(0, 4), q = +key.slice(6) - 1 + n; y += Math.floor(q / 4); q = ((q % 4) + 4) % 4; return `${y}-Q${q + 1}`; }
+  return String(+key + n);
+}
+const G_KEY_RE = { week:/^\d{4}-\d{2}-\d{2}$/, month:/^\d{4}-\d{2}$/, quarter:/^\d{4}-Q[1-4]$/, year:/^\d{4}$/ };
+function sanitizeGoals(g) {
+  const okD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const out = { items:[], ov:{}, seeded:false };
+  if (g && typeof g === 'object') {
+    out.seeded = !!g.seeded;
+    const seen = new Set();
+    for (const it of (Array.isArray(g.items) ? g.items : []).slice(0, 3000)) {
+      if (!it || typeof it.id !== 'string' || !it.id || seen.has(it.id) || typeof it.t !== 'string' || !it.t.trim()) continue;
+      if (!GLEVELS.includes(it.lv) || typeof it.per !== 'string' || !G_KEY_RE[it.lv].test(it.per)) continue;
+      seen.add(it.id);
+      out.items.push({ id:it.id.slice(0, 80), lv:it.lv, per:it.per, t:it.t.slice(0, 200), done:!!it.done, due: okD(it.due) ? it.due : '',
+        parent: typeof it.parent === 'string' ? it.parent.slice(0, 80) : '', ord: it.ord != null && isFinite(Number(it.ord)) ? Number(it.ord) : 1000,
+        src: typeof it.src === 'string' ? it.src.slice(0, 80) : '', ms: typeof it.ms === 'string' ? it.ms.slice(0, 80) : '' });
+    }
+    if (g.ov && typeof g.ov === 'object') {
+      let n = 0;
+      for (const k in g.ov) {
+        if (n++ > 3000) break;
+        const o = g.ov[k]; if (k.length > 80 || !o || typeof o !== 'object') continue;
+        const r = {}; if (typeof o.done === 'boolean') r.done = o.done; if (o.hide) r.hide = true; if (o.ord != null && isFinite(Number(o.ord))) r.ord = Number(o.ord);
+        out.ov[k] = r;
+      }
+    }
+  }
+  if (!out.seeded) {                                               // one time only: this week's starter list
+    const wk = gKey('week', todayStr());
+    GOAL_SEED.forEach((t, i) => out.items.push({ id:'g-seed-' + i, lv:'week', per:wk, t, done:false, due:'', parent:'', ord:1000 + i, src:'', ms:'' }));
+    out.seeded = true; FRESH.add(out);
+  }
+  return out;
+}
+const newGoals = () => sanitizeGoals(null);
+
 // Seed log: the last stream you told me about (Mon Nov 30, RL). Next up is B.
 const defaultPlan = () => ({
   rv: 2, types: DEFAULT_TYPES(), dayov: {}, hide: [], custom: [], ramps: DEFAULT_RAMPS(), log: [{ d:'2026-11-30', t:'A', p:'Twitch' }],
   vids: [], dec: {}, checked: {}, ledger: {}, pattern: '', done: {},
-  ms: DEFAULT_MS(), evs: [], ideas: [], mf: DEFAULT_MF(), sq: DEFAULT_SQ()
+  ms: DEFAULT_MS(), evs: [], ideas: [], mf: DEFAULT_MF(), sq: DEFAULT_SQ(), gl: newGoals()
 });
 
 const cmpLog = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0;
@@ -676,6 +773,7 @@ function sanitizePlan(p) {
   for (const i of (Array.isArray(p.ideas) ? p.ideas : [])) if (i && typeof i.t === 'string') out.ideas.push({ id: typeof i.id === 'string' ? i.id : uid(), t:str(i.t, 200), g:str(i.g || 'Other', 20), p:!!i.p });
   out.mf = (p.mf && typeof p.mf === 'object') ? p.mf : def.mf;
   out.sq = Array.isArray(p.sq) ? p.sq.map(x => str(x, 80)).filter(Boolean) : def.sq;
+  out.gl = sanitizeGoals(p.gl);          // goals: older saves have none, so they get the safe default
   return out;
 }
 
@@ -1791,13 +1889,304 @@ function renderRamps() {
 }
 
 /* ---------- TABS ---------- */
-const TABS = [['home', 'Home'], ['today', 'Today'], ['timeline', 'Timeline'], ['milestones', 'Milestones'], ['calendar', 'Calendar'], ['ramps', 'Ramps']];
+/* ---------- GOALS tab ----------
+   A goal lives at one level (week/month/quarter/year) in one period. Auto-filled goals are computed live from your
+   milestones, ramps, side quests and level notes, so they never go stale. Anything you edit becomes YOUR copy (stored in
+   plan.gl.items with src = the auto id) and is never overwritten; checking, hiding and reordering an auto goal is kept in plan.gl.ov. */
+const GKIND = { ms:'milestone', cp:'checkpoint', sq:'side quest', mf:'month focus', ed:'ramp', str:'ramp', com:'ramp', job:'ramp', note:'level note' };
+const GV = { lv:'week', per:{} };
+try { const l = localStorage.getItem('skilltree.gv'); if (GLEVELS.includes(l)) GV.lv = l; } catch (e) {}
+const gCur = lv => gKey(lv, todayStr());
+const gPer = lv => GV.per[lv] || gCur(lv);
+const gMsOf = id => state.plan.ms.find(m => m.id === id);
+function gLabel(lv, k) {
+  if (lv === 'week') { const [s, e] = gRange(lv, k); return `${md(s)} – ${md(e)}`; }
+  if (lv === 'month') return monthName(+k.slice(0, 4), +k.slice(5, 7) - 1);
+  if (lv === 'quarter') return `Q${k.slice(6)} ${k.slice(0, 4)}`;
+  return k;
+}
+function gDiff(lv, k) {                                            // periods between k and the current one
+  const c = gCur(lv);
+  if (lv === 'week') return Math.round((toIdx(k) - toIdx(c)) / 7);
+  if (lv === 'month') return (+k.slice(0, 4) - +c.slice(0, 4)) * 12 + (+k.slice(5, 7) - +c.slice(5, 7));
+  if (lv === 'quarter') return (+k.slice(0, 4) - +c.slice(0, 4)) * 4 + (+k.slice(6) - +c.slice(6));
+  return +k - +c;
+}
+const gRel = (lv, k) => { const d = gDiff(lv, k); return d === 0 ? ' (this)' : d === 1 ? ' (next)' : d === -1 ? ' (last)' : ''; };
+
+// ---- auto-filled goals for one period ----
+function autoItems(lv, per) {
+  const P = state.plan, [s, e] = gRange(lv, per), out = []; let n = 0;
+  const add = o => out.push({ auto:true, lv, per, ord:2000 + n++, done:false, due:'', parent:'', src:'', ms:'', ...o });
+  const msIn = P.ms.filter(m => m.d >= s && m.d <= e).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  const msAdd = m => add({ id:`a:${lv}:ms:${m.id}`, kind:'ms', t:m.t, due:m.d, ms:m.id, doneAuto:m.done, rest: catOfText(m.t) === 'rest' });
+  const sqAdd = () => { for (let i = toIdx(s); i <= toIdx(e); i++) { const d = fromIdx(i), q = sideQuest(d);
+    if (q && !/^\(queue empty/.test(q)) add({ id:`a:${lv}:sq:${d}`, kind:'sq', t:'Side quest: ' + q, due:d }); } };
+  if (lv === 'week') {
+    msIn.forEach(msAdd);
+    const mins = []; for (let i = 0; i < 7; i++) mins.push(edMin(fromIdx(toIdx(s) + i)));
+    const em = Math.max(...mins), nd = mins.filter(x => x > 0).length;
+    if (em > 0) add({ id:`a:week:ed:${per}`, kind:'ed', t:`Editing: ${em} min${nd < 7 ? ` on ${nd} days` : ' a day'}` });
+    const N = weekTarget(s);
+    if (N > 0) add({ id:`a:week:str:${per}`, kind:'str', t:`Streams: ${N} this week (TikTok ${rampOn('tt', s)} + Twitch ${rampOn('ttv', s)})`, doneAuto: weekLogsAt(s).length >= N });
+    const com = rampOn('com', s);
+    if (com > 0 && N > 0) add({ id:`a:week:com:${per}`, kind:'com', t:`Community streams: ${com} of those ${N}`, doneAuto: weekLogsAt(s).filter(x => x.t === 'C').length >= com });
+    const job = rampOn('job', s);
+    if (job > 0) add({ id:`a:week:job:${per}`, kind:'job', t:`Job search: ${job} hrs this week` });
+    sqAdd();
+  } else if (lv === 'month') {
+    if (P.mf[per]) add({ id:`a:month:mf:${per}`, kind:'mf', t:'Focus: ' + P.mf[per] });
+    msIn.forEach(msAdd); sqAdd();
+  } else if (lv === 'quarter') {
+    for (let i = 0; i < 3; i++) { const mk = gShift('month', gKey('month', s), i); if (P.mf[mk]) add({ id:`a:quarter:mf:${mk}`, kind:'mf', t:`${gLabel('month', mk)}: ${P.mf[mk]}` }); }
+    msIn.forEach(msAdd);
+  } else {
+    const nid = per === '2026' ? 'q4-2026' : 'eoy' + per, note = (state.notes[nid] || '').trim();
+    if (note) add({ id:`a:year:note:${per}`, kind:'note', t:`EOY ${per}: ${note}` });
+    msIn.filter(m => /checkpoint|go\/no-go/i.test(m.t)).forEach(m => add({ id:`a:year:cp:${m.id}`, kind:'cp', t:m.t, due:m.d, ms:m.id, doneAuto:m.done }));
+  }
+  return out;
+}
+function gAutoLookup(id) {
+  const [, lv, kind, ...r] = id.split(':'), ref = r.join(':');
+  if (!GLEVELS.includes(lv)) return null;
+  let per;
+  if (kind === 'ms' || kind === 'cp') { const m = gMsOf(ref); if (!m) return null; per = gKey(lv, m.d); }
+  else if (kind === 'sq') per = gKey(lv, ref);
+  else if (kind === 'mf') per = gKey(lv, ref.length === 7 ? ref + '-01' : ref);
+  else per = ref;
+  return autoItems(lv, per).find(a => a.id === id) || null;
+}
+function gNorm(it) {                                              // my goal -> display shape
+  const m = it.ms ? gMsOf(it.ms) : null;
+  return { ...it, auto:false, done: m ? m.done : it.done, kind: it.src ? (it.src.split(':')[2] || '') : '' };
+}
+function gFind(id) {
+  const G = state.plan.gl;
+  const mine = G.items.find(i => i.id === id); if (mine) return gNorm(mine);
+  if (!id || id.slice(0, 2) !== 'a:') return null;
+  const over = G.items.find(i => i.src === id); if (over) return gNorm(over);
+  const a = gAutoLookup(id), o = G.ov[id] || {};
+  if (!a || o.hide) return null;
+  return { ...a, done: a.ms ? !!a.doneAuto : (o.done != null ? o.done : !!a.doneAuto), ord: o.ord != null ? o.ord : a.ord };
+}
+function gKids(id) {
+  const ids = new Set([id]);
+  state.plan.gl.items.forEach(i => { if (i.id === id && i.src) ids.add(i.src); if (i.src === id) ids.add(i.id); });
+  return state.plan.gl.items.filter(i => ids.has(i.parent) && i.id !== id).map(gNorm);
+}
+function gProg(g, depth = 0) {                                    // 0..1, rolls up through linked child goals
+  if (g.done) return 1;
+  if (depth > 6) return 0;
+  const ks = gKids(g.id);
+  return ks.length ? mean(ks.map(k => gProg(k, depth + 1))) : 0;
+}
+// unfinished week/month goals show up again in the current period, marked as carried over
+function gCarried(lv, cur) {
+  const G = state.plan.gl, out = [], srcs = new Set(G.items.map(i => i.src).filter(Boolean));
+  G.items.forEach(it => { if (it.lv === lv && it.per < cur) { const n = gNorm(it); if (!n.done) out.push({ ...n, carriedFrom:it.per }); } });
+  const back = lv === 'week' ? 8 : 3, first = gKey(lv, START);
+  for (let i = 1; i <= back; i++) {
+    const per = gShift(lv, cur, -i); if (per < first) break;
+    autoItems(lv, per).forEach(a => {
+      if (!['ms', 'sq'].includes(a.kind) || a.rest || srcs.has(a.id)) return;
+      const o = G.ov[a.id] || {}; if (o.hide) return;
+      if (a.ms ? a.doneAuto : (o.done != null ? o.done : false)) return;
+      out.push({ ...a, done:false, ord: o.ord != null ? o.ord : a.ord, carriedFrom:per });
+    });
+  }
+  return out;
+}
+function gList(lv, per, carry = true) {
+  const G = state.plan.gl, out = [], have = new Set();
+  const push = g => { if (!have.has(g.id)) { have.add(g.id); out.push(g); } };
+  G.items.forEach(it => { if (it.lv === lv && it.per === per) push(gNorm(it)); });
+  const srcs = new Set(G.items.map(i => i.src).filter(Boolean));
+  autoItems(lv, per).forEach(a => {
+    const o = G.ov[a.id] || {};
+    if (srcs.has(a.id) || o.hide) return;
+    push({ ...a, done: a.ms ? !!a.doneAuto : (o.done != null ? o.done : !!a.doneAuto), ord: o.ord != null ? o.ord : a.ord });
+  });
+  if (carry && (lv === 'week' || lv === 'month') && per === gCur(lv)) gCarried(lv, per).forEach(push);
+  return out.sort((a, b) => a.ord - b.ord);
+}
+const gAvg = L => L.length ? mean(L.map(g => gProg(g))) : 0;
+
+// ---- actions ----
+function gToggle(id) {
+  const g = gFind(id); if (!g) return;
+  const G = state.plan.gl, m = g.ms ? gMsOf(g.ms) : null;
+  if (m) { m.done = !m.done; if (G.ov[id]) delete G.ov[id].done; }       // a milestone goal and its milestone are the same checkbox
+  else if (g.auto) { const o = G.ov[id] = G.ov[id] || {}; o.done = !g.done; }
+  else G.items.find(i => i.id === id).done = !g.done;
+  save(); renderAll();
+}
+function gMaterialize(a, patch) {                                 // make my own copy of an auto goal
+  const it = { id:uid(), lv:a.lv, per:a.per, t:a.t, done:!!a.done, due:a.due || '', parent:'', ord:a.ord, src:a.id, ms:a.ms || '', ...patch };
+  state.plan.gl.items.push(it); return it;
+}
+function gMove(id, dir) {
+  const lv = GV.lv, L = gList(lv, gPer(lv)), i = L.findIndex(x => x.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= L.length) return;
+  [L[i], L[j]] = [L[j], L[i]];
+  const G = state.plan.gl;
+  L.forEach((g, k) => { if (g.auto) (G.ov[g.id] = G.ov[g.id] || {}).ord = k; else G.items.find(x => x.id === g.id).ord = k; });
+  save(); renderAll();
+}
+function gAdd(text) {
+  const lv = GV.lv, per = gPer(lv), L = gList(lv, per), G = state.plan.gl;
+  const ord = Math.max(999, ...L.filter(x => x.ord < 2000).map(x => x.ord)) + 1;
+  G.items.push({ id:uid(), lv, per, t:text.slice(0, 200), done:false, due:'', parent:'', ord, src:'', ms:'' });
+  save(); renderAll();
+}
+function gPull(id) {                                              // bring a carried goal into the current period
+  const g = gFind(id); if (!g) return; const per = gCur(g.lv);
+  if (g.auto) gMaterialize(g, { per, done:false }); else state.plan.gl.items.find(i => i.id === id).per = per;
+  save(); renderAll(); toast('Moved to this ' + g.lv + '.');
+}
+function gDelete(id) {
+  const g = gFind(id); if (!g) return; const G = state.plan.gl;
+  if (!confirm(`Delete "${g.t}"?`)) return;
+  G.items.forEach(i => { if (i.parent === id || (g.src && i.parent === g.src)) i.parent = ''; });
+  if (g.auto) (G.ov[id] = G.ov[id] || {}).hide = true;
+  else { G.items = G.items.filter(i => i.id !== id); if (g.src) (G.ov[g.src] = G.ov[g.src] || {}).hide = true; }
+  $('#goalDlg').close(); save(); renderAll();
+}
+function gRevert(id) {
+  const g = gFind(id), G = state.plan.gl; if (!g || !g.src) return;
+  G.items.forEach(i => { if (i.parent === id) i.parent = g.src; });
+  G.items = G.items.filter(i => i.id !== id);
+  $('#goalDlg').close(); save(); renderAll(); toast('Back to the auto-filled version.');
+}
+
+// ---- edit dialog ----
+let GEDIT = null;
+function gPeriodOpts(lv, anchor, sel) {
+  const base = gKey(lv, anchor), keys = [-1, 0, 1, 2].map(k => gShift(lv, base, k));
+  if (sel && !keys.includes(sel)) keys.push(sel);
+  return keys.sort().map(k => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${esc(gLabel(lv, k))}${gRel(lv, k)}</option>`).join('');
+}
+function gParentOpts(lv, per, sel, selfId) {
+  const pl = GLEVELS[GLEVELS.indexOf(lv) - 1]; if (!pl) return '';
+  const [cs, ce] = gRange(lv, per); let o = `<option value="">None</option>`, k = gKey(pl, cs);
+  for (let guard = 0; guard < 20 && gRange(pl, k)[0] <= ce; guard++, k = gShift(pl, k, 1)) {
+    gList(pl, k, false).filter(g => g.id !== selfId).forEach(g => { o += `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(GNAME[pl])} ${esc(gLabel(pl, k))} · ${esc(g.t.slice(0, 60))}</option>`; });
+  }
+  return o;
+}
+function openGoalEditor(id) {
+  const g = gFind(id); if (!g) return;
+  GEDIT = { id, lv:g.lv, per:g.per };
+  const anchor = g.due || gRange(g.lv, g.per)[0];
+  $('#goalForm').innerHTML = `<h2>Edit goal</h2>
+    ${field('Goal', `<input id="g-t" required maxlength="200" value="${esc(g.t)}">`)}
+    ${field('Level', `<select id="g-lv">${GLEVELS.map(l => `<option value="${l}" ${l === g.lv ? 'selected' : ''}>${GNAME[l]}</option>`).join('')}</select>`)}
+    ${field('Which one', `<select id="g-per">${gPeriodOpts(g.lv, anchor, g.per)}</select>`)}
+    ${field('Due date (optional)', `<input id="g-due" type="date" value="${esc(g.due || '')}">`)}
+    ${field('Linked to (goal one level up)', `<select id="g-par">${gParentOpts(g.lv, g.per, g.parent, id)}</select>`, 'row-par')}
+    ${g.auto ? '<div class="muted small">Auto-filled from your plan. Changing anything here saves your own version, which is never overwritten.</div>'
+      : g.src ? '<div class="muted small">Your edited copy of an auto-filled goal.</div>' : ''}
+    <div class="dlg-btns">
+      <button type="submit" value="delete" class="danger" formnovalidate>Delete</button>
+      ${g.src ? '<button type="submit" value="revert" formnovalidate>Back to auto</button>' : ''}
+      <button type="submit" value="cancel" formnovalidate>Cancel</button>
+      <button type="submit" value="save">Save</button></div>`;
+  $('#row-par').hidden = g.lv === 'year';
+  $('#goalDlg').showModal();
+}
+function gRefreshParent() {
+  const lv = $('#g-lv').value, per = $('#g-per').value;
+  $('#g-par').innerHTML = gParentOpts(lv, per, $('#g-par').value, GEDIT.id); $('#row-par').hidden = lv === 'year';
+}
+function saveGoalEditor() {
+  const t = $('#g-t').value.trim(); if (!t) return toast('Give it a title.');
+  const lv = $('#g-lv').value, per = $('#g-per').value, due = $('#g-due').value || '', parent = lv === 'year' ? '' : $('#g-par').value;
+  const g = gFind(GEDIT.id), G = state.plan.gl; if (!g) return;
+  if (!g.auto) Object.assign(G.items.find(i => i.id === g.id), { t, lv, per, due, parent });
+  else if (t !== g.t || lv !== g.lv || per !== g.per || due !== (g.due || '') || parent) gMaterialize(g, { t, lv, per, due, parent });
+  $('#goalDlg').close(); save(); renderAll();
+}
+$('#goalForm').addEventListener('change', e => {
+  if (!GEDIT) return;
+  if (e.target.id === 'g-lv') {
+    const old = GEDIT.lv, nl = e.target.value, [a, b] = gRange(old, GEDIT.per || gCur(old)), td = todayStr();
+    GEDIT.lv = nl;
+    const anchor = $('#g-due').value || (td >= a && td <= b ? td : a);
+    $('#g-per').innerHTML = gPeriodOpts(nl, anchor, gKey(nl, anchor)); gRefreshParent();
+  } else if (e.target.id === 'g-per') { GEDIT.per = e.target.value; gRefreshParent(); }
+});
+$('#goalForm').addEventListener('submit', e => {
+  const act = e.submitter && e.submitter.value;
+  if (act === 'save') { e.preventDefault(); saveGoalEditor(); }
+  else if (act === 'delete') { e.preventDefault(); gDelete(GEDIT.id); }
+  else if (act === 'revert') { e.preventDefault(); gRevert(GEDIT.id); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('gadd')) { e.preventDefault(); e.target.parentElement.querySelector('[data-pa="gadd"]').click(); }
+});
+
+// ---- render ----
+function goalRow(g, i, n) {
+  const td = todayStr(), kids = gKids(g.id), par = g.parent ? gFind(g.parent) : null, p = gProg(g);
+  const kd = kids.filter(k => gProg(k) >= 1).length, kind = g.auto ? g.kind : g.kind, chips = [];
+  if (g.rest) chips.push('<span class="pill k-rest">Rest week</span>');
+  if (g.carriedFrom) chips.push(`<span class="chip gcar">↻ carried over from ${esc(gLabel(g.lv, g.carriedFrom))}</span>`);
+  if (g.due) chips.push(`<span class="chip ${!g.done && g.due < td ? 'late' : ''}">Due ${esc(md(g.due))}</span>`);
+  if (kind && GKIND[kind]) chips.push(`<span class="chip">${g.auto ? 'auto' : 'edited'} · ${GKIND[kind]}</span>`);
+  if (par) chips.push(`<span class="chip glink">↑ ${GNAME[par.lv]}: ${esc(par.t.length > 42 ? par.t.slice(0, 42) + '…' : par.t)}</span>`);
+  else if (g.parent) chips.push('<span class="chip">↑ linked goal was removed</span>');
+  if (kids.length) chips.push(`<span class="chip glink">↓ ${kd}/${kids.length} linked done</span>`);
+  const id = esc(g.id);
+  return `<div class="gi ${g.done ? 'done' : ''} ${g.rest ? 'rest' : ''}">
+    <input type="checkbox" class="gck" ${g.done ? 'checked' : ''} data-pa="gchk" data-id="${id}" aria-label="Done: ${esc(g.t)}">
+    <div class="gb"><button class="gt" data-pa="gedit" data-id="${id}">${esc(g.t)}</button>
+      ${chips.length ? `<div class="gm">${chips.join('')}</div>` : ''}
+      ${kids.length ? `<div class="barrow" style="margin-top:6px">${bar(p, 'thin')}<span class="muted small">${Math.round(p * 100)}%</span></div>` : ''}
+      ${g.carriedFrom ? `<button class="linkbtn" data-pa="gpull" data-id="${id}">move to this ${g.lv}</button>` : ''}</div>
+    <div class="ga"><button data-pa="gup" data-id="${id}" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button data-pa="gdn" data-id="${id}" aria-label="Move down" ${i === n - 1 ? 'disabled' : ''}>↓</button>
+      <button data-pa="gedit" data-id="${id}" aria-label="Edit">✎</button></div></div>`;
+}
+function renderGoals() {
+  const lv = GV.lv, per = gPer(lv), cur = gCur(lv), [s, e] = gRange(lv, per), P = state.plan;
+  const list = gList(lv, per), prog = gAvg(list), doneN = list.filter(g => gProg(g) >= 1).length;
+  const el = span(toIdx(s), toIdx(e), tIdx());
+  const toggles = GLEVELS.map(l => `<button class="${l === lv ? 'sel' : ''}" data-pa="gview" data-k="${l}" aria-pressed="${l === lv}">${GNAME[l]}<span class="gpct">${Math.round(gAvg(gList(l, gCur(l))) * 100)}%</span></button>`).join('');
+  const rw = restWeeks().filter(w => w.e >= s && w.s <= e);
+  const rest = lv === 'week'
+    ? (rw.length ? `<div class="grest"><span class="pill k-rest">Rest week</span> <span>${esc(rw[0].t)}</span></div>` : '')
+    : (rw.length ? `<div class="grest"><span class="pill k-rest">Rest weeks</span> <span>${rw.map(w => esc(md(w.s)) + ' – ' + esc(md(w.e))).join(', ')}</span></div>` : '');
+  const fid = lv === 'week' ? (per === cur ? 'week' : '') : lv === 'month' ? (per === cur ? 'month' : '')
+    : lv === 'quarter' ? (LEVELS.some(L => L.id === `q${per.slice(6)}-${per.slice(0, 4)}`) ? `q${per.slice(6)}-${per.slice(0, 4)}` : '')
+    : (per === '2026' ? 'q4-2026' : (LEVELS.some(L => L.id === 'eoy' + per) ? 'eoy' + per : ''));
+  const fL = LEVELS.find(L => L.id === fid);
+  const focus = fid ? wd('g-focus', 'Focus note', tx(esc(firstLine(state.notes[fid]) || 'Not written yet')),
+    `<div class="muted small" style="margin:8px 0 4px">Same note as “${esc(fL.label)}” under Levels on Home.</div>
+     <textarea rows="3" style="width:100%" data-note="${esc(fid)}" aria-label="Focus note">${esc(state.notes[fid] || '')}</textarea>`) : '';
+  $('#goalsBox').innerHTML = `<div class="gtog" role="group" aria-label="Goal view">${toggles}</div>
+    <div class="card gv">
+      <div class="gnav"><button data-pa="gnav" data-n="-1" aria-label="Previous ${lv}">‹</button>
+        <div class="gnl"><b>${esc(GNAME[lv])} · ${esc(gLabel(lv, per))}</b><div class="muted small">${per === cur ? 'This ' + lv : (gDiff(lv, per) > 0 ? 'Upcoming' : 'Past')}</div></div>
+        <button data-pa="gnav" data-n="1" aria-label="Next ${lv}">›</button>
+        <button data-pa="gnow" ${per === cur ? 'disabled' : ''}>Now</button></div>
+      ${rest}
+      <div class="barrow" style="margin-top:10px">${bar(prog)}<span class="pct">${Math.round(prog * 100)}%</span></div>
+      <div class="muted small" style="margin-top:4px">${doneN}/${list.length} goals done · time ${el.pct.toFixed(0)}% elapsed${el.left ? ` · ${daysLeft(el.left)}` : ''}</div>
+      ${focus}
+      <div class="inl"><input class="gadd" maxlength="200" placeholder="Add a ${lv} goal…" aria-label="New ${lv} goal" style="flex:1;min-width:150px"><button data-pa="gadd">Add</button></div>
+      <div class="glist">${list.length ? list.map((g, i) => goalRow(g, i, list.length)).join('') : `<div class="muted" style="padding:14px 4px">No ${lv} goals yet. Add one above.</div>`}</div>
+      <div class="muted small" style="margin-top:8px">Unfinished week and month goals carry over to the next period. ↑ shows the goal each one feeds; a parent’s bar rolls up its linked goals.</div>
+    </div>`;
+}
+
+const TABS = [['home', 'Home'], ['today', 'Today'], ['goals', 'Goals'], ['timeline', 'Timeline'], ['milestones', 'Milestones'], ['calendar', 'Calendar'], ['ramps', 'Ramps']];
 let TAB = 'home'; try { TAB = localStorage.getItem('skilltree.tab') || 'home'; } catch (e) {}
 if (TAB === 'tree') TAB = 'home';
 if (!TABS.some(x => x[0] === TAB)) TAB = 'home';
 function renderTabs() {
   $('#tabs').innerHTML = TABS.map(([k, l]) => `<button class="${k === TAB ? 'sel' : ''}" data-tab="${k}" ${k === TAB ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   document.querySelectorAll('.tabpane').forEach(p => p.classList.toggle('on', p.dataset.pane === TAB));
+  const on = $('#tabs .sel'); if (on && window.matchMedia('(max-width:700px)').matches) on.scrollIntoView({ inline:'center', block:'nearest' });
 }
 
 /* ---------- shared milestone row ---------- */
@@ -2101,7 +2490,7 @@ function renderPace() {
     At your current pace: Lv ${lvlOf(per * T.days1)} after ${T.days1} days, Lv ${lvlOf(per * T.days2)} after ${T.days2}.`;
 }
 
-function renderPlanAll() { renderTabs(); renderHome(); renderPlan(); renderRamps(); renderTimeline(); renderMilestones(); renderCalendar(); renderPace(); }
+function renderPlanAll() { renderTabs(); renderHome(); renderPlan(); renderGoals(); renderRamps(); renderTimeline(); renderMilestones(); renderCalendar(); renderPace(); }
 
 /* ---------- events ---------- */
 document.addEventListener('toggle', e => {
@@ -2184,6 +2573,15 @@ document.addEventListener('click', async e => {
     case 'tlz': TL.zoom = clamp(TL.zoom * Number(el.dataset.n), 0.3, 4); saveTL(); tlScroll = null; renderTimeline(); break;
     case 'tltoday': { const sc = $('#tlScroll'); sc.scrollLeft = Math.max(0, Math.round((toIdx(t) - toIdx(START)) * TL.zoom) - 140); break; }
     case 'msf': MSF = el.dataset.k; renderMilestones(); break;
+    case 'gview': GV.lv = el.dataset.k; try { localStorage.setItem('skilltree.gv', GV.lv); } catch (x) {} renderGoals(); break;
+    case 'gnav': GV.per[GV.lv] = gShift(GV.lv, gPer(GV.lv), Number(el.dataset.n)); renderGoals(); break;
+    case 'gnow': delete GV.per[GV.lv]; renderGoals(); break;
+    case 'gchk': gToggle(id); break;
+    case 'gup': gMove(id, -1); break;
+    case 'gdn': gMove(id, 1); break;
+    case 'gedit': openGoalEditor(id); break;
+    case 'gpull': gPull(id); break;
+    case 'gadd': { const inp = el.parentElement.querySelector('.gadd'), v0 = inp.value.trim(); if (v0) gAdd(v0); else inp.focus(); break; }
     case 'tlcat': { const k = el.dataset.k; if (TL.hide[k]) delete TL.hide[k]; else TL.hide[k] = true; saveTL(); renderTimeline(); break; }
     case 'pickline': {
       const parts = String(state.compass || '').split(/\n+/).flatMap(s => s.split(/(?<=[.!?])\s+/)).map(s => s.trim()).filter(s => s.length > 3);
@@ -2584,6 +2982,7 @@ let savedTheme = 'auto'; try { savedTheme = localStorage.getItem(THEME_KEY) || '
 applyTheme(savedTheme);
 $('#compass').value = state.compass; $('#identity').value = state.identity;
 document.querySelectorAll('details.wd[data-k]').forEach(el => { el.open = isOpen(el.dataset.k, el.dataset.d === '1'); });
+if (FRESH.has(state.plan.gl)) persistLocal();      // keep the one-time goal seed from re-seeding next week (no timestamp bump)
 document.querySelectorAll('#avatar img').forEach(i => { i.src = window.AVATAR_SRC; });
 layoutAvatar();
 renderAll();
