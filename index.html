@@ -411,6 +411,23 @@ input[type=checkbox]{accent-color:var(--pinkEdge);width:18px;height:18px;flex:0 
   .tabs::-webkit-scrollbar{display:none}
   .tabs button{flex:1 0 auto;padding:9px 9px;overflow:visible;text-overflow:clip}
 }
+
+/* ===================== Compass tab: morning setup wizard ===================== */
+.primary{background:var(--pink);color:#111;border-color:var(--pinkEdge);font-weight:700}
+.wz{margin-bottom:10px}
+.wz-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.wz-dots{display:flex;gap:6px;margin:10px 0 6px}
+.wz-dots i{flex:1;height:6px;border-radius:99px;background:var(--line)}
+.wz-dots i.ok{background:var(--pinkEdge)}
+.wz-dots i.now{background:var(--pink);box-shadow:0 0 0 2px var(--pinkEdge)}
+.wz-dots i.skip{background:repeating-linear-gradient(135deg,var(--muted) 0 2px,transparent 2px 5px)}
+.wz-body h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 4px}
+.wz-nav{display:flex;gap:8px;margin-top:16px}
+.wz-nav button{flex:1;min-height:46px}
+.wz-text{white-space:pre-wrap;max-height:260px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:10px;line-height:1.5}
+.wz-chips{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.chipbtn{text-align:left;white-space:normal;border-radius:12px;padding:9px 12px;min-height:44px}
+.wz .rrow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
 </style>
 </head>
 
@@ -447,6 +464,7 @@ input[type=checkbox]{accent-color:var(--pinkEdge);width:18px;height:18px;flex:0 
     <details class="wd" data-k="w-compass" data-d="0" id="compassBox">
       <summary><span class="wd-t">Compass</span><span class="wd-s"><span class="tx" id="compassPrev"></span></span><span class="wd-b" aria-hidden="true"></span></summary>
       <div class="wd-body">
+        <div class="inl" style="margin:8px 0"><button class="primary" data-pa="wzstart">Start morning setup</button></div>
         <textarea id="compass" rows="5" aria-label="Compass"></textarea>
         <div id="dailyLine"></div>
       </div>
@@ -480,6 +498,9 @@ input[type=checkbox]{accent-color:var(--pinkEdge);width:18px;height:18px;flex:0 
       </div>
     </details>
   </div>
+
+  <!-- COMPASS: morning setup wizard -->
+  <div class="tabpane narrow" data-pane="compass"><section id="compassTab"></section></div>
 
   <!-- TODAY -->
   <div class="tabpane narrow" data-pane="today">
@@ -723,11 +744,34 @@ function sanitizeGoals(g) {
 }
 const newGoals = () => sanitizeGoals(null);
 
+/* ---------- MORNING SETUP (Compass wizard): saved data plan.mw ----------
+   plan.mw = { days:{ 'YYYY-MM-DD': { st:'done'|'skipped'|'', op:opened-today, min:'on'|'off'|'', mc:[3 checks], skip:{step:true} } },
+               min:[3 minimum-day items] }.  Older saves have none: sanitizeMw() gives them the safe default. */
+const MW_STEPS = ['yesterday', 'stand', 'docket', 'evidence', 'identity', 'done'];
+const MW_MIN_DEFAULT = ['15-minute game training block', '5-minute content rep', 'Real food plus 10 minutes outside'];
+function sanitizeMw(m) {
+  const out = { days:{}, min:MW_MIN_DEFAULT.slice() };
+  if (m && typeof m === 'object') {
+    if (Array.isArray(m.min)) out.min = [0, 1, 2].map(i => (typeof m.min[i] === 'string' && m.min[i].trim()) ? m.min[i].trim().slice(0, 120) : MW_MIN_DEFAULT[i]);
+    if (m.days && typeof m.days === 'object') {
+      for (const k of Object.keys(m.days).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-400)) {
+        const d = m.days[k]; if (!d || typeof d !== 'object') continue;
+        const skip = {}; if (d.skip && typeof d.skip === 'object') MW_STEPS.forEach(s => { if (d.skip[s]) skip[s] = true; });
+        out.days[k] = { st: d.st === 'done' || d.st === 'skipped' ? d.st : '', op: !!d.op, min: d.min === 'on' || d.min === 'off' ? d.min : '',
+          mc: [0, 1, 2].map(i => !!(Array.isArray(d.mc) && d.mc[i])), skip };
+      }
+    }
+  }
+  return out;
+}
+const newMw = () => sanitizeMw(null);
+
+
 // Seed log: the last stream you told me about (Mon Nov 30, RL). Next up is B.
 const defaultPlan = () => ({
   rv: 2, types: DEFAULT_TYPES(), dayov: {}, hide: [], custom: [], ramps: DEFAULT_RAMPS(), log: [{ d:'2026-11-30', t:'A', p:'Twitch' }],
   vids: [], dec: {}, checked: {}, ledger: {}, pattern: '', done: {},
-  ms: DEFAULT_MS(), evs: [], ideas: [], mf: DEFAULT_MF(), sq: DEFAULT_SQ(), gl: newGoals()
+  ms: DEFAULT_MS(), evs: [], ideas: [], mf: DEFAULT_MF(), sq: DEFAULT_SQ(), gl: newGoals(), mw: newMw()
 });
 
 const cmpLog = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0;
@@ -773,7 +817,8 @@ function sanitizePlan(p) {
   for (const i of (Array.isArray(p.ideas) ? p.ideas : [])) if (i && typeof i.t === 'string') out.ideas.push({ id: typeof i.id === 'string' ? i.id : uid(), t:str(i.t, 200), g:str(i.g || 'Other', 20), p:!!i.p });
   out.mf = (p.mf && typeof p.mf === 'object') ? p.mf : def.mf;
   out.sq = Array.isArray(p.sq) ? p.sq.map(x => str(x, 80)).filter(Boolean) : def.sq;
-  out.gl = sanitizeGoals(p.gl);          // goals: older saves have none, so they get the safe default
+  out.gl = sanitizeGoals(p.gl);
+  out.mw = sanitizeMw(p.mw);             // morning setup: older saves have none, so they get the safe default          // goals: older saves have none, so they get the safe default
   return out;
 }
 
@@ -2179,7 +2224,186 @@ function renderGoals() {
     </div>`;
 }
 
-const TABS = [['home', 'Home'], ['today', 'Today'], ['goals', 'Goals'], ['timeline', 'Timeline'], ['milestones', 'Milestones'], ['calendar', 'Calendar'], ['ramps', 'Ramps']];
+/* ---------- COMPASS TAB: morning setup wizard ---------- */
+const WZ = { step:0, active:false, edit:false, more:30 };
+const WZ_TITLE = ['Yesterday', 'Where I stand', 'Today’s docket', 'Evidence', 'Identity', 'Start the day'];
+const mwPeek = d => state.plan.mw.days[d] || null;
+const mwDay = d => state.plan.mw.days[d] || (state.plan.mw.days[d] = { st:'', op:false, min:'', mc:[false, false, false], skip:{} });
+function gotoTab(k) { TAB = k; try { localStorage.setItem('skilltree.tab', k); } catch (e) {} renderTabs(); window.scrollTo(0, 0); requestAnimationFrame(drawEdges); }
+
+// ---- small data helpers (everything comes from data already in the page) ----
+const dayChecked = d => { const L = state.logs[d], D = state.plan.done[d];
+  return !!(L && Object.keys(L.v).length) || !!(D && Object.keys(D).length) || streamsOn(d).length > 0; };
+const dayLogged = d => { const L = state.logs[d];
+  return !!(L && (L.energy != null || Object.keys(L.v).length)) || dayChecked(d) || state.plan.ms.some(m => m.d === d && m.done); };
+function lastLoggedDay(today) {                                   // the most recent day before today with anything logged
+  for (let i = 1; i <= 120; i++) { const d = fromIdx(toIdx(today) - i); if (d < START) break; if (dayLogged(d)) return d; }
+  return null;
+}
+function taskStreak(today) {
+  const ti = toIdx(today), s0 = toIdx(START); let cur = 0, best = 0, run = 0;
+  for (let i = dayChecked(today) ? 0 : 1; ti - i >= s0 && dayChecked(fromIdx(ti - i)); i++) cur++;
+  for (let k = s0; k <= ti; k++) { if (dayChecked(fromIdx(k))) { run++; best = Math.max(best, run); } else run = 0; }
+  return { cur, best };
+}
+function streamWeeks(today) {                                     // weeks in a row (before this one) that met the weekly stream target
+  const mon = weekStart(toIdx(today)), first = fromIdx(weekStart(toIdx(START))); let n = 0;
+  for (let w = 1; w <= 26; w++) {
+    const ws = fromIdx(mon - 7 * w); if (ws < first) break;
+    const N = weekTarget(ws); if (N <= 0) continue;
+    if (weekLogsAt(ws).length >= N) n++; else break;
+  }
+  return n;
+}
+function dayXp(d) {
+  const out = {}, L = state.logs[d], D = state.plan.done[d];
+  if (L) for (const id in L.v) { const n = state.nodes.find(x => x.id === id); if (n && n.type === 'skill') out[n.parent] = (out[n.parent] || 0) + credit(n, L.v[id], d); }
+  if (D) for (const k in D) out[D[k]] = (out[D[k]] || 0) + XP_PER_NODE_DAY;
+  return out;
+}
+const todayItemsFor = d => { const L = state.logs[d]; return dayItems(d, L ? L.energy : null); };
+
+// ---- actions ----
+function wzStart() { WZ.step = 0; WZ.active = true; WZ.edit = false; mwDay(todayStr()).op = true; save(); gotoTab('compass'); renderAll(); }
+function wzGo(n) { WZ.step = clamp(n, 0, MW_STEPS.length - 1); WZ.edit = false; renderCompass(); window.scrollTo(0, 0); }
+function wzNot() { const dd = mwDay(todayStr()); dd.skip[MW_STEPS[WZ.step]] = true; save(); wzGo(WZ.step + 1); }
+function wzUndoNot() { const dd = mwDay(todayStr()); delete dd.skip[MW_STEPS[WZ.step]]; save(); renderCompass(); }
+function wzSkipAll() { mwDay(todayStr()).st = 'skipped'; WZ.active = false; save(); renderAll(); toast('Skipped for today. Run it any time from Home or here.'); }
+function wzFinish() { mwDay(todayStr()).st = 'done'; WZ.active = false; viewDate = todayStr(); save(); gotoTab('today'); renderAll(); toast('Day started.'); }
+function wzSetEnergy(x) { const t = todayStr(), day = ensureDay(t); day.energy = day.energy === x ? null : x; pruneDay(t); save(); renderAll(); }
+function wzSetLine(k, v) { const l = state.plan.ledger[todayStr()] = state.plan.ledger[todayStr()] || {}; l[k] = String(v).slice(0, 200); save(); }
+function wzPickLine() {
+  const parts = String(state.compass || '').split(/\n+/).flatMap(s => s.split(/(?<=[.!?])\s+/)).map(s => s.trim()).filter(s => s.length > 3);
+  if (!parts.length) return toast('Write something in your compass first.');
+  const cur = (state.plan.ledger[todayStr()] || {}).cl; let pick = parts[Math.floor(Math.random() * parts.length)];
+  if (parts.length > 1 && pick === cur) pick = parts[(parts.indexOf(pick) + 1) % parts.length];
+  wzSetLine('cl', pick); renderCompass();
+}
+
+// ---- steps ----
+function wzYesterday() {
+  const today = todayStr(), Y = lastLoggedDay(today), ti = toIdx(today), P = state.plan;
+  if (!Y) return '<p class="muted">Nothing is logged yet, so there is nothing to compare. Today is a clean start.</p>';
+  const gap = ti - 1 - toIdx(Y), rec = state.logs[Y], en = rec ? rec.energy : null, di = dayItems(Y, en);
+  const done = di.items.filter(it => itemChecked(it, Y)), left = di.items.filter(it => !itemChecked(it, Y));
+  const ms = P.ms.filter(m => m.d === Y), gls = P.gl.items.filter(g => g.due === Y).map(gNorm);
+  const sl = P.log.filter(x => x.d === Y), N = weekTarget(fromIdx(weekStart(toIdx(Y))));
+  let h = gap > 0 ? `<div class="grest" style="margin:0 0 10px"><span>Nothing was logged for ${gap} day${gap > 1 ? 's' : ''} since this one. No score for those days, just the last day you did log.</span></div>` : '';
+  h += `<div><b>${esc(dayLabel(Y))}</b> <span class="muted small">${gap === 0 ? '(yesterday)' : '(last logged day)'}${en != null ? ' · energy ' + en : ''}</span></div>
+    <div class="barrow" style="margin-top:8px">${bar(di.items.length ? done.length / di.items.length : 0)}<span class="muted">${done.length}/${di.items.length} planned tasks</span></div>`;
+  if (left.length) h += `<div class="muted small" style="margin-top:6px">Not done: ${left.slice(0, 6).map(x => esc(x.t)).join(' · ')}${left.length > 6 ? ` · +${left.length - 6} more` : ''}</div>`;
+  h += `<h3>Streams</h3><div>${sl.length ? `Logged ${sl.length}: ${sl.map(x => `${esc(x.t)} on ${esc(x.p)}`).join(', ')}` : 'None logged that day'}${N > 0 ? ` <span class="muted small">· that week ${weekLogsAt(fromIdx(weekStart(toIdx(Y)))).length}/${N}</span>` : ''}</div>`;
+  if (ms.length) h += `<h3>Milestones due</h3>` + ms.map(m => `<div>${m.done ? '✓' : '○'} ${esc(m.t)}</div>`).join('');
+  if (gls.length) h += `<h3>Goals due</h3>` + gls.map(g => `<div>${g.done ? '✓' : '○'} ${esc(g.t)}</div>`).join('');
+  return h;
+}
+function wzStand() {
+  const today = todayStr(), Y = lastLoggedDay(today), moved = {}, ti = toIdx(today);
+  if (Y) for (let i = toIdx(Y); i <= ti; i++) { const x = dayXp(fromIdx(i)); for (const b in x) moved[b] = (moved[b] || 0) + x[b]; }
+  const rows = ofType('branch').map(b => {
+    const i = stats.info[b.id], mv = moved[b.id] || 0, before = lvlInfo(stats.branchXp[b.id] - mv).level;
+    return `<div class="rrow"><span><b>${esc(b.name)}</b> <span class="muted">Lv ${i.level}</span>${i.level > before ? ' <span class="pill must">⬆ level up</span>' : ''}</span>
+      <span style="flex:1;max-width:150px">${bar(i.frac, 'thin')}</span><span class="muted small" style="min-width:64px;text-align:right">${mv > 0 ? '+' + Math.round(mv) + ' XP' : '–'}</span></div>`;
+  }).join('');
+  const ts = taskStreak(today), sw = streamWeeks(today), N = weekTarget(fromIdx(weekStart(ti)));
+  return `<div class="muted small" style="margin-bottom:6px">${Y ? `XP since ${Y === fromIdx(ti - 1) ? 'yesterday' : esc(short(Y))}, today included.` : 'Nothing logged yet.'}</div>${rows}
+    <h3>Streaks</h3>
+    <div>Task streak: <b>${ts.cur}</b> day${ts.cur === 1 ? '' : 's'} <span class="muted small">· best ${ts.best} (a day with at least one task checked or stream logged)</span></div>
+    <div style="margin-top:4px">Stream target met: <b>${sw}</b> week${sw === 1 ? '' : 's'} in a row ${N > 0 ? `<span class="muted small">· this week ${weekLogsAt(fromIdx(weekStart(ti))).length}/${N}</span>` : ''}</div>`;
+}
+function wzDocket() {
+  const today = todayStr(), ti = toIdx(today), P = state.plan, rec = state.logs[today], en = rec ? rec.energy : null, dd = mwPeek(today) || {};
+  const r = dayAB(today), ss = streamStatus(today), isRest = restWeeks().some(w => today >= w.s && today <= w.e);
+  const sug = en != null && en <= 4 && !dd.min, minOn = dd.min === 'on';
+  let h = isRest ? `<div class="grest" style="margin:0 0 10px"><span class="pill k-rest">Rest week</span> <span>Keep it light: about 3 streams, no editing.</span></div>` : '';
+  h += `<div class="inl" style="margin:0"><span class="pill k-rl">RL ${r}</span><span class="pill k-aim">Val ${flipAB(r)}</span>
+      <span class="muted small">${esc(STATE_LABEL[ss.state])}${['mandatory', 'optional'].includes(ss.state) ? ` · ${ss.type} (${esc(SLABEL[ss.type])}) on ${ss.platform}` : ''}</span></div>
+    <h3>Energy today</h3><div class="energy">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(x => `<button class="${en === x ? 'sel' : ''}" data-pa="wzenergy" data-n="${x}">${x}</button>`).join('')}</div>`;
+  if (sug) h += `<div class="card alert" style="margin-top:10px"><b>Energy is ${en}.</b> Want a minimum day?
+    <div class="muted small">Shrinks this docket to three small items. Today and Home stay as they are.</div>
+    <div class="inl"><button class="primary" data-pa="wzmin" data-v="on">Use minimum day</button><button data-pa="wzmin" data-v="off">Keep the full docket</button></div></div>`;
+  if (minOn) {
+    const mc = dd.mc || [false, false, false], full = todayItemsFor(today).items.length;
+    h += `<h3>Minimum day</h3>` + P.mw.min.map((t, i) => `<label class="it ${mc[i] ? 'done' : ''}"><input type="checkbox" ${mc[i] ? 'checked' : ''} data-pa="wzmc" data-i="${i}"><span>${esc(t)}</span></label>`).join('')
+      + `<div class="muted small" style="margin-top:6px">${full} task${full === 1 ? '' : 's'} are waiting on Today if you want them. Edit these three at the bottom of this tab.</div>
+         <div class="inl"><button data-pa="wzmin" data-v="off">Back to the full docket</button></div>`;
+    return h;
+  }
+  const di = todayItemsFor(today), nxt = P.ms.filter(m => !m.done && m.d >= today && m.d <= fromIdx(ti + 4)).sort((a, b) => a.d < b.d ? -1 : 1);
+  const gw = gList('week', gCur('week')).filter(g => gProg(g) < 1);
+  h += `<h3>Today’s tasks (${di.items.length})</h3>` + (di.items.length ? `<ul style="margin:4px 0;padding-left:20px">${di.items.map(it => `<li>${esc(it.t)}${itemChecked(it, today) ? ' ✓' : ''}</li>`).join('')}</ul>` : '<div class="muted">Nothing scheduled.</div>')
+    + (di.floor ? '<div class="muted small">Floor day list (energy 4 or lower).</div>' : '')
+    + `<h3>Goals this week</h3>` + (gw.length ? gw.slice(0, 6).map(g => `<div>○ ${esc(g.t)}${g.due ? ` <span class="muted small">due ${esc(md(g.due))}</span>` : ''}${g.carriedFrom ? ' <span class="muted small">↻ carried over</span>' : ''}</div>`).join('') + (gw.length > 6 ? `<div class="muted small">+${gw.length - 6} more in Goals</div>` : '') : '<div class="muted">All clear.</div>')
+    + `<h3>Milestones in the next 5 days</h3>` + (nxt.length ? nxt.map(m => `<div>${m.d === today ? 'Today' : esc(short(m.d))}: ${esc(m.t)}</div>`).join('') : '<div class="muted">None.</div>')
+    + `<div class="inl"><button data-pa="wzmin" data-v="on">Switch to a minimum day</button></div>`;
+  return h;
+}
+function wzEvidence() {
+  const today = todayStr(), L = state.plan.ledger, cw = (L[today] || {}).cw || '', opts = [], seen = new Set();
+  const add = (v, tag) => { v = (v || '').trim(); if (v && !seen.has(v)) { seen.add(v); opts.push({ v, tag }); } };
+  todayItemsFor(today).items.filter(it => itemChecked(it, today)).forEach(it => add('Did: ' + it.t, 'today'));
+  const Y = lastLoggedDay(today); if (Y) todayItemsFor(Y).items.filter(it => itemChecked(it, Y)).slice(0, 4).forEach(it => add('Did: ' + it.t, short(Y)));
+  Object.keys(L).filter(d => d < today && L[d].cw).sort().reverse().slice(0, 6).forEach(d => add(L[d].cw, short(d)));
+  return `<div class="muted small">One thing you did well recently. Saved for ${esc(short(today))}.</div>
+    <label class="fld"><span>One thing I did well</span><input data-wz="cw" maxlength="200" value="${esc(cw)}" placeholder="Pick one below or type your own"></label>
+    ${opts.length ? `<div class="wz-chips">${opts.slice(0, 10).map(o => `<button class="chipbtn" data-pa="wzpick" data-v="${esc(o.v)}">${esc(o.v.length > 60 ? o.v.slice(0, 60) + '…' : o.v)} <span class="muted small">· ${esc(o.tag)}</span></button>`).join('')}</div>` : '<div class="muted small" style="margin-top:8px">Nothing to suggest yet. Check off a task or type one.</div>'}`;
+}
+function wzIdentity() {
+  const cl = (state.plan.ledger[todayStr()] || {}).cl || '';
+  return `<div class="wz-compass">${WZ.edit ? `<textarea id="wz-compass" data-wz="compass" rows="7" style="width:100%" aria-label="Compass">${esc(state.compass)}</textarea>`
+      : `<div class="wz-text">${state.compass ? esc(state.compass) : '<span class="muted">Your compass is empty.</span>'}</div>`}
+    <div class="inl"><button data-pa="wzcedit">${WZ.edit ? 'Done editing' : 'Edit compass'}</button></div></div>
+    <label class="fld"><span>Today’s line <button type="button" class="linkbtn" data-pa="wzline">pick one from my compass</button></span>
+      <input data-wz="cl" maxlength="200" value="${esc(cl)}" placeholder="The one line I’m carrying today"></label>`;
+}
+function wzDone() {
+  const today = todayStr(), dd = mwPeek(today) || {}, l = state.plan.ledger[today] || {};
+  const sk = MW_STEPS.slice(0, 5).map((s, i) => (dd.skip || {})[s] ? WZ_TITLE[i] : '').filter(Boolean);
+  return `<p style="font-size:16px;margin-top:0">You’re set. Here’s what you’re carrying today:</p>
+    <div class="rcard"><b>Today’s line</b><div>${l.cl ? esc(l.cl) : '<span class="muted">not set</span>'}</div></div>
+    <div class="rcard"><b>One thing I did well</b><div>${l.cw ? esc(l.cw) : '<span class="muted">not set</span>'}</div></div>
+    <div class="muted small">${dd.min === 'on' ? 'Minimum day is on.' : 'Full docket.'}${sk.length ? ` Marked not today: ${sk.map(esc).join(', ')}.` : ''}</div>`;
+}
+
+function renderCompass() {
+  const today = todayStr(), P = state.plan, dd = mwPeek(today), st = dd ? dd.st : '';
+  let h = '';
+  if (WZ.active || !st) {
+    const s = WZ.step, key = MW_STEPS[s], last = s === MW_STEPS.length - 1, skipped = dd && dd.skip && dd.skip[key];
+    const body = [wzYesterday, wzStand, wzDocket, wzEvidence, wzIdentity, wzDone][s]();
+    h += `<div class="card wz"><div class="wz-head"><b>Morning setup</b><span class="muted small">About 2 min · every step can be skipped</span></div>
+      <div class="wz-dots" aria-label="Progress">${MW_STEPS.map((k, i) => `<i class="${i === s ? 'now' : i < s ? ((dd && dd.skip && dd.skip[k]) ? 'skip' : 'ok') : ''}"></i>`).join('')}</div>
+      <div class="muted small">Step ${s + 1} of ${MW_STEPS.length}</div><h2 style="margin:2px 0 8px">${WZ_TITLE[s]}</h2>
+      ${skipped ? `<div class="muted small" style="margin-bottom:8px">Marked “not today”. <button class="linkbtn" data-pa="wzundo">undo</button></div>` : ''}
+      <div class="wz-body">${body}</div>
+      <div class="wz-nav"><button data-pa="wzback" ${s === 0 ? 'disabled' : ''}>‹ Back</button>
+        ${last ? '' : '<button data-pa="wznot">Not today</button>'}
+        ${last ? '<button class="primary" data-pa="wzfinish">Start the day</button>' : '<button class="primary" data-pa="wznext">Next ›</button>'}</div>
+      <div style="margin-top:10px"><button class="linkbtn" data-pa="wzskip">Skip morning setup for today</button></div></div>`;
+  } else {
+    const l = P.ledger[today] || {};
+    h += `<div class="card"><b>Morning setup: ${st === 'done' ? 'done ✓' : 'skipped for today'}</b>
+      ${l.cl ? `<div style="margin-top:6px">Today’s line: ${esc(l.cl)}</div>` : ''}${l.cw ? `<div>One thing I did well: ${esc(l.cw)}</div>` : ''}
+      <div class="inl"><button class="primary" data-pa="wzstart">${st === 'done' ? 'Run it again' : 'Run it now'}</button><button data-tab="today">Go to Today</button></div></div>`;
+  }
+  const hist = Object.keys(P.ledger).filter(d => (P.ledger[d].cl || '').trim() || (P.ledger[d].cw || '').trim()).sort().reverse();
+  const rows = hist.slice(0, WZ.more).map(d => `<div class="rrow" style="align-items:flex-start"><b style="min-width:92px">${esc(short(d))}</b>
+    <span style="flex:1">${P.ledger[d].cl ? `<div>${esc(P.ledger[d].cl)}</div>` : ''}${P.ledger[d].cw ? `<div class="muted">✓ ${esc(P.ledger[d].cw)}</div>` : ''}</span></div>`).join('');
+  h += wd('c-hist', 'Daily lines', tx(hist.length ? `${hist.length} day${hist.length === 1 ? '' : 's'} saved · newest ${esc(short(hist[0]))}` : 'Nothing saved yet'),
+    rows ? rows + (hist.length > WZ.more ? `<div class="inl"><button data-pa="wzmore">Show more</button></div>` : '') : '<div class="muted" style="margin-top:8px">Your “today’s line” and “one thing I did well” entries will show up here, newest first.</div>');
+  h += wd('c-min', 'Minimum-day items', tx(P.mw.min.map(esc).join(' · ')),
+    `<div class="muted small" style="margin:8px 0">The three small things the minimum day shrinks the docket to. Edit any of them.</div>`
+    + P.mw.min.map((t, i) => `<div class="inl"><input data-wz="min${i}" maxlength="120" value="${esc(t)}" style="flex:1;min-width:160px" aria-label="Minimum-day item ${i + 1}"></div>`).join(''));
+  $('#compassTab').innerHTML = h;
+}
+document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.wz; if (!k) return;
+  if (k === 'cw' || k === 'cl') wzSetLine(k, e.target.value);
+  else if (k === 'compass') { state.compass = e.target.value; $('#compass').value = state.compass; save(); }
+  else if (/^min[0-2]$/.test(k)) { const i = +k[3]; state.plan.mw.min[i] = e.target.value.trim().slice(0, 120) || MW_MIN_DEFAULT[i]; save(); }
+});
+
+const TABS = [['home', 'Home'], ['compass', 'Compass'], ['today', 'Today'], ['goals', 'Goals'], ['timeline', 'Timeline'], ['milestones', 'Milestones'], ['calendar', 'Calendar'], ['ramps', 'Ramps']];
 let TAB = 'home'; try { TAB = localStorage.getItem('skilltree.tab') || 'home'; } catch (e) {}
 if (TAB === 'tree') TAB = 'home';
 if (!TABS.some(x => x[0] === TAB)) TAB = 'home';
@@ -2490,7 +2714,7 @@ function renderPace() {
     At your current pace: Lv ${lvlOf(per * T.days1)} after ${T.days1} days, Lv ${lvlOf(per * T.days2)} after ${T.days2}.`;
 }
 
-function renderPlanAll() { renderTabs(); renderHome(); renderPlan(); renderGoals(); renderRamps(); renderTimeline(); renderMilestones(); renderCalendar(); renderPace(); }
+function renderPlanAll() { renderTabs(); renderHome(); renderCompass(); renderPlan(); renderGoals(); renderRamps(); renderTimeline(); renderMilestones(); renderCalendar(); renderPace(); }
 
 /* ---------- events ---------- */
 document.addEventListener('toggle', e => {
@@ -2573,6 +2797,20 @@ document.addEventListener('click', async e => {
     case 'tlz': TL.zoom = clamp(TL.zoom * Number(el.dataset.n), 0.3, 4); saveTL(); tlScroll = null; renderTimeline(); break;
     case 'tltoday': { const sc = $('#tlScroll'); sc.scrollLeft = Math.max(0, Math.round((toIdx(t) - toIdx(START)) * TL.zoom) - 140); break; }
     case 'msf': MSF = el.dataset.k; renderMilestones(); break;
+    case 'wzstart': wzStart(); break;
+    case 'wzback': wzGo(WZ.step - 1); break;
+    case 'wznext': wzGo(WZ.step + 1); break;
+    case 'wznot': wzNot(); break;
+    case 'wzundo': wzUndoNot(); break;
+    case 'wzskip': wzSkipAll(); break;
+    case 'wzfinish': wzFinish(); break;
+    case 'wzenergy': wzSetEnergy(Number(el.dataset.n)); break;
+    case 'wzmin': { mwDay(todayStr()).min = el.dataset.v; save(); renderCompass(); break; }
+    case 'wzmc': { const dd = mwDay(todayStr()), i = Number(el.dataset.i); dd.mc[i] = !dd.mc[i]; save(); renderCompass(); break; }
+    case 'wzpick': wzSetLine('cw', el.dataset.v); renderCompass(); break;
+    case 'wzline': wzPickLine(); break;
+    case 'wzcedit': WZ.edit = !WZ.edit; renderCompass(); break;
+    case 'wzmore': WZ.more += 30; renderCompass(); break;
     case 'gview': GV.lv = el.dataset.k; try { localStorage.setItem('skilltree.gv', GV.lv); } catch (x) {} renderGoals(); break;
     case 'gnav': GV.per[GV.lv] = gShift(GV.lv, gPer(GV.lv), Number(el.dataset.n)); renderGoals(); break;
     case 'gnow': delete GV.per[GV.lv]; renderGoals(); break;
@@ -2982,6 +3220,10 @@ let savedTheme = 'auto'; try { savedTheme = localStorage.getItem(THEME_KEY) || '
 applyTheme(savedTheme);
 $('#compass').value = state.compass; $('#identity').value = state.identity;
 document.querySelectorAll('details.wd[data-k]').forEach(el => { el.open = isOpen(el.dataset.k, el.dataset.d === '1'); });
+{ // first open of the day -> start on the Compass tab once (finishing or skipping also stops it, and so does opening it)
+  const td = todayStr(), dd = mwPeek(td);
+  if (!dd || (!dd.op && !dd.st)) { mwDay(td).op = true; TAB = 'compass'; persistLocal(); }
+}
 if (FRESH.has(state.plan.gl)) persistLocal();      // keep the one-time goal seed from re-seeding next week (no timestamp bump)
 document.querySelectorAll('#avatar img').forEach(i => { i.src = window.AVATAR_SRC; });
 layoutAvatar();
