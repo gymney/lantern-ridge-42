@@ -428,6 +428,24 @@ input[type=checkbox]{accent-color:var(--pinkEdge);width:18px;height:18px;flex:0 
 .wz-chips{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .chipbtn{text-align:left;white-space:normal;border-radius:12px;padding:9px 12px;min-height:44px}
 .wz .rrow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+
+/* ===================== tick-a-bit-at-a-time rows ===================== */
+.it.inc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.it.inc input[type=checkbox]{margin-top:3px}
+.it.inc.done .itt{text-decoration:line-through;color:var(--muted)}
+.itp{display:flex;align-items:center;gap:8px;margin-top:5px}
+.itp .bar{flex:1;max-width:240px}
+.itc{display:flex;gap:6px}
+.itc button{min-width:50px;min-height:42px;font-weight:600}
+.parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.part{border-radius:99px;padding:6px 12px;min-height:40px;font-size:13px}
+.part.on{background:var(--pink);color:#111;border-color:var(--pinkEdge)}
+@media (max-width:700px){
+  .it.inc{grid-template-columns:auto minmax(0,1fr)}
+  .itc{grid-column:2}
+  .itc button{min-width:64px;min-height:46px}
+  .part{min-height:44px}
+}
 </style>
 </head>
 
@@ -765,13 +783,22 @@ function sanitizeMw(m) {
   return out;
 }
 const newMw = () => sanitizeMw(null);
+function sanitizePt(x) {                                           // plan.pt: partly ticked multi-part items, { date: { itemKey: [bool,...] } }
+  const out = {};
+  if (x && typeof x === 'object') for (const d of Object.keys(x).slice(-400)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !x[d] || typeof x[d] !== 'object') continue;
+    const o = {}; for (const k of Object.keys(x[d]).slice(0, 40)) { const a = x[d][k]; if (Array.isArray(a) && a.length <= 10) o[k.slice(0, 40)] = a.map(Boolean); }
+    if (Object.keys(o).length) out[d] = o;
+  }
+  return out;
+}
 
 
 // Seed log: the last stream you told me about (Mon Nov 30, RL). Next up is B.
 const defaultPlan = () => ({
   rv: 2, types: DEFAULT_TYPES(), dayov: {}, hide: [], custom: [], ramps: DEFAULT_RAMPS(), log: [{ d:'2026-11-30', t:'A', p:'Twitch' }],
   vids: [], dec: {}, checked: {}, ledger: {}, pattern: '', done: {},
-  ms: DEFAULT_MS(), evs: [], ideas: [], mf: DEFAULT_MF(), sq: DEFAULT_SQ(), gl: newGoals(), mw: newMw()
+  ms: DEFAULT_MS(), evs: [], ideas: [], mf: DEFAULT_MF(), sq: DEFAULT_SQ(), gl: newGoals(), mw: newMw(), pt: {}
 });
 
 const cmpLog = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0;
@@ -818,6 +845,7 @@ function sanitizePlan(p) {
   out.mf = (p.mf && typeof p.mf === 'object') ? p.mf : def.mf;
   out.sq = Array.isArray(p.sq) ? p.sq.map(x => str(x, 80)).filter(Boolean) : def.sq;
   out.gl = sanitizeGoals(p.gl);
+  out.pt = sanitizePt(p.pt);
   out.mw = sanitizeMw(p.mw);             // morning setup: older saves have none, so they get the safe default          // goals: older saves have none, so they get the safe default
   return out;
 }
@@ -853,7 +881,8 @@ function nextChange(r, from) {
   for (let i = 1; i < 400; i++) { const d = fromIdx(toIdx(from) + i); if (rv(r, d) !== v) return { d, v:rv(r, d) }; }
   return null;
 }
-const weekTarget = mon => rampOn('tt', mon) + rampOn('ttv', mon);
+const STREAM_MIN = 3, STREAM_MAX = 5;      // streaming rule: 3 to 5 streams a week, never two days off in a row
+const weekTarget = mon => { const t = rampOn('tt', mon) + rampOn('ttv', mon); return t > 0 ? Math.min(t, STREAM_MAX) : 0; };
 const wkTarget = (n, d) => n.ramp === 'streams' ? (weekTarget(monOf(d)) || n.target) : n.target;
 function rampCap(n, d) {                 // daily ceiling for a skill linked to a ramp
   if (!rampById(n.ramp)) return n.target;
@@ -938,9 +967,10 @@ function nextType(d) {
   return cyc[0];
 }
 function weekPlatformCounts(d) {
-  const mon = monOf(d), wl = weekLogsAt(d);
-  return { tt:{ q:rampOn('tt', mon), used:wl.filter(x => x.p === 'TikTok').length },
-           tv:{ q:rampOn('ttv', mon), used:wl.filter(x => x.p !== 'TikTok').length } };
+  const mon = monOf(d), wl = weekLogsAt(d), rt = rampOn('tt', mon), rtv = rampOn('ttv', mon), N = weekTarget(mon), tot = rt + rtv;
+  const qt = tot > N ? Math.round(N * rt / tot) : rt, qv = tot > N ? N - qt : rtv;       // the 5-a-week cap is shared out in the ramps' proportions
+  return { tt:{ q:qt, used:wl.filter(x => x.p === 'TikTok').length },
+           tv:{ q:qv, used:wl.filter(x => x.p !== 'TikTok').length } };
 }
 function nextPlatform(d) {
   const c = weekPlatformCounts(d);
@@ -977,19 +1007,17 @@ function streamStatus(d) {
   const prevOff = streamsOn(fromIdx(toIdx(d) - 1)).length === 0;
   const type = nextType(d), platform = nextPlatform(d), lbl = `${type} (${SLABEL[type]})`;
   const out = { sp, type, platform, done, prevOff, state:'optional', why:'' };
+  const daysLeft = 7 - di, tally = `${sp.logged} this week (3 to 5 is the target)`;
   if (sp.N === 0) { out.state = 'none'; out.why = 'No streams are on the ramps this week.'; }
-  else if (done > 0 && sp.todayLeft > 0) { out.state = 'double'; out.why = `Double day: ${lbl} on ${platform} is planned after this one (${sp.logged}/${sp.N} this week).`; }
-  else if (done > 0) { out.state = 'done'; out.why = `${sp.logged}/${sp.N} streams this week.`; }
-  else if (sp.R === 0) { out.state = 'quota'; out.why = `${sp.N}/${sp.N} streams done this week. Rest, or stream for fun as a bonus.`; }
-  else if (sp.plan[di] > 0) {
-    const two = sp.plan[di] > 1 ? ` Double day: ${sp.plan[di]} streams (TikTok + Twitch).` : '';
-    if (prevOff) { out.state = 'mandatory'; out.why = `You did not stream yesterday, so today is mandatory. Alternation holds: next up is ${lbl}.${two}`; }
-    else if (sp.need >= sp.days.length) { out.state = 'mandatory'; out.why = `You need a stream on every remaining day to hit ${sp.N} this week. Next up is ${lbl}.${two}`; }
-    else { out.state = 'optional'; out.why = `You streamed yesterday, so today is optional. Alternation holds: next up is ${lbl}.${two}`; }
-  } else {
+  else if (done > 0) { out.state = 'done'; out.why = `${tally}.`; }
+  else if (sp.logged >= STREAM_MAX) { out.state = 'quota'; out.why = `${sp.logged} streams this week, the max of ${STREAM_MAX}. Rest.`; }
+  else if (prevOff) { out.state = 'mandatory'; out.why = `You did not stream yesterday, so today is mandatory (never 2 days off in a row). Next up is ${lbl}.`; }
+  else if (STREAM_MIN - sp.logged >= daysLeft) { out.state = 'mandatory'; out.why = `You need a stream on every remaining day to reach ${STREAM_MIN} this week. Next up is ${lbl}.`; }
+  else if (sp.plan[di] > 0) { out.state = 'optional'; out.why = `You streamed yesterday, so today is optional. ${tally}. Next up is ${lbl}.`; }
+  else {
     out.state = 'rest';
     const nx = sp.plan.findIndex((c, i) => i > di && c > 0);
-    out.why = `Planned rest day. It keeps you from two days off in a row later this week${nx >= 0 ? `; your next stream is ${DOWN[nx]}` : ''}. Streaming anyway is allowed.`;
+    out.why = `Planned rest day. It keeps you from two days off in a row later this week${nx >= 0 ? `; your next stream is ${DOWN[nx]}` : ''}. Streaming anyway is fine (max ${STREAM_MAX} a week).`;
   }
   return out;
 }
@@ -1583,7 +1611,7 @@ function skillRow(n, d, future) {
 
 const TL_END = '2030-12-31';
 const STATE_LABEL = { mandatory:'MANDATORY stream day', optional:'Optional stream day', rest:'Rest day (recommended)',
-  quota:'Weekly quota met', done:'Streamed today ✓', double:'Double day: second stream planned', none:'No streams scheduled' };
+  quota:'Weekly max reached (5)', done:'Streamed today ✓', double:'Double day: second stream planned', none:'No streams scheduled' };
 const typeOpts = sel => state.plan.types.map(t => t.k).map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${k} · ${SLABEL[k]}</option>`).join('');
 const platOpts = sel => ['TikTok','Twitch'].map(k => `<option ${k === sel ? 'selected' : ''}>${k}</option>`).join('');
 const logRow = (d, ty, pf, label) => `<div class="inl"><select id="lt-${d}" aria-label="Stream type">${typeOpts(ty)}</select>
@@ -1598,6 +1626,57 @@ function stateLine(label, s) {
 }
 
 // grouped, checkable list of today's items
+/* ---------- tick things off a bit at a time ----------
+   Skills with an amount (minutes, games) get a progress bar and +5 / +1 buttons (the same amounts as "Skills & amounts").
+   A few multi-part items (ranked RL, ranked Val) can be ticked part by part; the whole item completes when every part is ticked.
+   Parts are just the pieces already named in each item's text. Partial parts are saved in plan.pt[date][itemKey]. */
+const PARTS = {
+  rlr: ['Set 1', 'Set 2', 'Set 3', 'Watch the replay', 'Name the weakness'],
+  vr:  ['Game 1', 'Game 2', 'Game 3']
+};
+function itemFrac(it, d) {                                        // 0..1 progress of one checklist item
+  if (itemChecked(it, d)) return 1;
+  if (it.auto) return 0;
+  if (it.skill) { const n = get(it.skill); if (n && n.unit !== 'done') { const cap = capFor(n, d); return cap > 0 ? Math.min(1, valueOf(n.id, d) / cap) : 0; } return 0; }
+  const parts = PARTS[it.key], a = parts && ((state.plan.pt[d] || {})[it.key]);
+  return a ? a.filter(Boolean).length / parts.length : 0;
+}
+const dayProgress = (di, d) => di.items.reduce((s, it) => s + itemFrac(it, d), 0);
+function itemRowHtml(it, d) {
+  const on = itemChecked(it, d), key = esc(it.key), future = d > todayStr();
+  const xp = `<em class="xp">${it.auto ? 'auto' : '+' + XP_PER_NODE_DAY}</em>`;
+  const box = `<input type="checkbox" ${on ? 'checked' : ''} ${it.auto ? 'disabled' : ''} data-pa="chk" data-k="${key}" aria-label="Done: ${esc(it.t)}">`;
+  const n = it.skill && !it.auto ? get(it.skill) : null;
+  if (n && n.unit !== 'done' && capFor(n, d) > 1) {
+    const cap = capFor(n, d), v = valueOf(n.id, d), step = n.unit === 'min' ? 5 : 1, u = n.unit === 'min' ? ' min' : '', id = esc(n.id);
+    return `<div class="it inc ${on ? 'done' : ''}">${box}
+      <div class="itb"><span class="itt">${esc(it.t)}</span> ${xp}
+        <div class="itp">${bar(v / cap, 'thin')}<span class="muted small">${v}/${cap}${u}</span></div></div>
+      <div class="itc">${future ? '' : `${v > 0 ? `<button data-action="add" data-n="-${step}" data-id="${id}" aria-label="Take off ${step}">−${step}</button>` : ''}<button data-action="add" data-n="${step}" data-id="${id}" aria-label="Add ${step}">+${step}</button>`}</div></div>`;
+  }
+  const parts = !it.auto && PARTS[it.key];
+  if (parts) {
+    const arr = (state.plan.pt[d] || {})[it.key] || [];
+    return `<div class="it inc ${on ? 'done' : ''}">${box}
+      <div class="itb"><span class="itt">${esc(it.t)}</span> ${xp}
+        <div class="parts">${parts.map((p, i) => { const pon = on || !!arr[i];
+          return `<button class="part ${pon ? 'on' : ''}" data-pa="ptog" data-k="${key}" data-i="${i}" aria-pressed="${pon}" ${future ? 'disabled' : ''}>${pon ? '✓ ' : ''}${esc(p)}</button>`; }).join('')}</div></div></div>`;
+  }
+  return `<label class="it ${on ? 'done' : ''}">${box}<span>${esc(it.t)}</span>${xp}</label>`;
+}
+function togglePart(d, key, i) {
+  const parts = PARTS[key]; if (!parts || i < 0 || i >= parts.length || d > todayStr()) return;
+  const P = state.plan, rec = state.logs[d], it = dayItems(d, rec ? rec.energy : null).items.find(x => x.key === key); if (!it) return;
+  const arr = itemChecked(it, d) ? parts.map(() => true) : parts.map((_, k) => !!((P.pt[d] || {})[key] || [])[k]);
+  arr[i] = !arr[i];
+  const before = levelSnapshot(stats), dm = P.done[d] = P.done[d] || {}; P.pt[d] = P.pt[d] || {};
+  if (arr.every(Boolean)) { dm[key] = it.branch; delete P.pt[d][key]; }        // every part ticked: the item is done (XP as usual)
+  else { delete dm[key]; if (arr.some(Boolean)) P.pt[d][key] = arr; else delete P.pt[d][key]; }
+  if (!Object.keys(dm).length) delete P.done[d];
+  if (!Object.keys(P.pt[d]).length) delete P.pt[d];
+  save(); renderAll(); announce(before, '');
+}
+
 function itemsHtml(di, d) {
   const by = {};
   di.items.forEach(it => (by[it.branch] = by[it.branch] || []).push(it));
@@ -1605,11 +1684,7 @@ function itemsHtml(di, d) {
   Object.keys(by).forEach(k => { if (!order.includes(k)) order.push(k); });
   return order.filter(k => by[k]).map(k => {
     const b = get(k);
-    const rows = by[k].map(it => {
-      const on = itemChecked(it, d);
-      return `<label class="it ${on ? 'done' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${it.auto ? 'disabled' : ''} data-pa="chk" data-k="${esc(it.key)}">
-        <span>${esc(it.t)}</span><em class="xp">${it.auto ? 'auto' : '+' + XP_PER_NODE_DAY}</em></label>`;
-    }).join('');
+    const rows = by[k].map(it => itemRowHtml(it, d)).join('');
     return `<h3>${esc(b ? b.name : k)}</h3>${rows}`;
   }).join('');
 }
@@ -1620,7 +1695,7 @@ function pasteText(t, ss, energy, di) {
     `Plan is on my skill tree page, do not re-plan. Ask my energy 1-10, then lay out today in order. Ask the ledger question (1 decision I'm proud of, 1 that held me back).\n` +
     `Identity: ${state.identity.replace(/\s+/g, ' ')}\n` +
     `Today: ${di.items.map(x => x.t).join(' | ')}\n` +
-    `Stream status: ${STATE_LABEL[ss.state]}. ${ss.why} Next type ${ss.type} (${SLABEL[ss.type]}) on ${ss.platform}. Streams this week ${ss.sp.logged}/${ss.sp.N}.\n` +
+    `Stream status: ${STATE_LABEL[ss.state]}. ${ss.why} Next type ${ss.type} (${SLABEL[ss.type]}) on ${ss.platform}. Streams this week ${ss.sp.logged} (target 3 to 5, never 2 days off in a row).\n` +
     `Ramps now: ${P.ramps.map(r => `${r.name} ${rv(r, t)} ${r.unit}`).join('; ')}\n` +
     `Content waiting: ${P.vids.filter(v => v.s < 4).map(v => `${STAGES[v.s]} ${v.t}`).join('; ') || 'none'}`;
 }
@@ -1650,13 +1725,7 @@ function dailyHtml(t) {
 }
 
 // plain checkable rows (used by the section view on Home)
-function itemRows(items, d) {
-  return items.map(it => {
-    const on = itemChecked(it, d);
-    return `<label class="it ${on ? 'done' : ''}"><input type="checkbox" ${on ? 'checked' : ''} ${it.auto ? 'disabled' : ''} data-pa="chk" data-k="${esc(it.key)}">
-      <span>${esc(it.t)}</span><em class="xp">${it.auto ? 'auto' : '+' + XP_PER_NODE_DAY}</em></label>`;
-  }).join('');
-}
+function itemRows(items, d) { return items.map(it => itemRowHtml(it, d)).join(''); }
 
 // the detailed per-skill list with amount boxes (used by Today and inside each Home section)
 function todaySkills() {
@@ -1709,7 +1778,7 @@ function renderPlan() {
 
   // 1. today's tasks
   h += wd('t-tasks', di.floor ? 'Floor day tasks' : 'Today’s tasks',
-    miniBar(doneN, di.items.length) + tx(`${doneN}/${di.items.length} done${nextUp ? ' · next: ' + esc(nextUp.t) : (di.items.length ? ' · all done ✓' : '')}`),
+    miniBar(dayProgress(di, t), di.items.length) + tx(`${doneN}/${di.items.length} done${nextUp ? ' · next: ' + esc(nextUp.t) : (di.items.length ? ' · all done ✓' : '')}`),
     `<div class="muted small" style="margin:8px 0 0">${di.floor ? 'Floor day: do these and it counts.' : 'From your ramps.'} Each check is +${XP_PER_NODE_DAY} XP for its branch, and fills the linked skill to its ceiling.</div>
      ${itemsHtml(di, t)}
      ${di.job ? `<div class="muted" style="margin-top:6px">Job search: ${di.job} hrs this week (not tracked for XP)</div>` : ''}`, { open:true });
@@ -1740,7 +1809,8 @@ function renderPlan() {
   let sb = `<div style="margin-top:8px"><span class="pill ${ss.state === 'mandatory' ? 'must' : ''}">${esc(STATE_LABEL[ss.state])}</span></div>
     <div style="margin-top:6px">${esc(ss.why)}</div>
     <div class="wkstrip">${strip}</div>
-    <div class="muted small">This week ${sp.logged}/${sp.N} · TikTok ${wc.tt.used}/${wc.tt.q} · Twitch ${wc.tv.used}/${wc.tv.q} · ✓ streamed, ● planned, – off</div>`;
+    <div class="muted small">This week ${sp.logged} (target 3 to 5) · TikTok ${wc.tt.used}/${wc.tt.q} · Twitch ${wc.tv.used}/${wc.tv.q} · ✓ streamed, ● planned, – off</div>
+    <div class="muted small">Rule: 3 to 5 streams a week, never 2 days off in a row.</div>`;
   if (sp.N > 0 && ss.state !== 'done') {
     sb += `<h3>${ss.state === 'rest' ? 'If you stream anyway' : 'If you stream'}</h3>
       <div><b>Type:</b> ${ss.type} (${SLABEL[ss.type]}): ${esc(STREAM_FORMAT[ss.type])}</div>
@@ -1765,7 +1835,7 @@ function renderPlan() {
   if (ss.state === 'mandatory' && (dec.wake === 'no' || dec.work === 'no'))
     sb += `<div style="margin-top:6px"><b>Heads up:</b> today is mandatory. Skipping makes tomorrow mandatory too.</div>`;
   h += wd('t-stream', 'Stream plan',
-    tx(`${esc(STATE_LABEL[ss.state])} · ${sp.logged}/${sp.N} this week${['mandatory', 'optional'].includes(ss.state) ? ` · next ${ss.type} (${esc(SLABEL[ss.type])}) on ${ss.platform}` : ''}`), sb);
+    tx(`${esc(STATE_LABEL[ss.state])} · ${sp.logged} this week (3–5)${['mandatory', 'optional'].includes(ss.state) ? ` · next ${ss.type} (${esc(SLABEL[ss.type])}) on ${ss.platform}` : ''}`), sb);
 
   // 5. tomorrow
   const tv = tomorrowView(t);
@@ -1845,11 +1915,11 @@ function homeRamps() {
     <div class="rcard"><b>Stream rotation</b>
       <div>${esc(STATE_LABEL[ss.state])}${['mandatory', 'optional'].includes(ss.state) ? ` · next ${ss.type} (${esc(SLABEL[ss.type])}) on ${ss.platform}` : ''}</div>
       ${chips ? `<div style="margin-top:4px">Up next: ${chips}</div>` : ''}
-      <div class="muted small" style="margin-top:4px">This week ${sp.logged}/${sp.N} · TikTok ${wc.tt.used}/${wc.tt.q} · Twitch ${wc.tv.used}/${wc.tv.q}</div>
+      <div class="muted small" style="margin-top:4px">This week ${sp.logged} (target 3–5) · TikTok ${wc.tt.used}/${wc.tt.q} · Twitch ${wc.tv.used}/${wc.tv.q}</div>
       <div class="muted small" style="margin-top:4px">${types}</div></div>
     <div class="rcard"><b>Ramps right now</b>${rows}</div>
     <div class="inl"><button data-tab="ramps">Edit ramps</button></div>`;
-  return wd('w-ramps', 'Ramps overview', tx(`RL ${r} · Val ${v} · ${sp.logged}/${sp.N} streams this week`), body);
+  return wd('w-ramps', 'Ramps overview', tx(`RL ${r} · Val ${v} · ${sp.logged} streams this week (3–5)`), body);
 }
 
 function renderHome() {
@@ -1860,7 +1930,7 @@ function renderHome() {
   $('#homeStrip').innerHTML = `<div class="strip-top"><div class="strip-date">${esc(dayLabel(t))}${isToday ? '' : ' (past day)'}</div>
       <div class="strip-pills"><span class="pill rot k-rl">RL ${r}</span><span class="pill rot k-aim">Val ${v}</span>
         ${isRest ? '<span class="pill rot k-rest">Rest week</span>' : ''}${energy != null && energy <= 4 ? '<span class="pill rot must">Floor day</span>' : ''}</div></div>
-    <div class="barrow" style="margin-top:10px">${bar(di.items.length ? doneN / di.items.length : 0)}<span class="muted">${doneN}/${di.items.length} done</span></div>
+    <div class="barrow" style="margin-top:10px">${bar(di.items.length ? dayProgress(di, t) / di.items.length : 0)}<span class="muted">${doneN}/${di.items.length} done</span></div>
     <div class="strip-sub">${nextUp ? `Next: <b>${esc(nextUp.t)}</b>` : (di.items.length ? 'Everything for today is done ✓' : 'Nothing scheduled.')}</div>
     <div class="muted small" style="margin-top:4px">Stream: ${esc(STATE_LABEL[ss.state])}${['mandatory', 'optional'].includes(ss.state) ? ` · ${ss.type} (${esc(SLABEL[ss.type])}) on ${ss.platform}` : ''}</div>
     <div class="inl">${isToday ? '' : '<button data-action="today">Back to today</button>'}<button data-tab="today">Open Today</button></div>`;
@@ -1973,7 +2043,7 @@ function autoItems(lv, per) {
     const em = Math.max(...mins), nd = mins.filter(x => x > 0).length;
     if (em > 0) add({ id:`a:week:ed:${per}`, kind:'ed', t:`Editing: ${em} min${nd < 7 ? ` on ${nd} days` : ' a day'}` });
     const N = weekTarget(s);
-    if (N > 0) add({ id:`a:week:str:${per}`, kind:'str', t:`Streams: ${N} this week (TikTok ${rampOn('tt', s)} + Twitch ${rampOn('ttv', s)})`, doneAuto: weekLogsAt(s).length >= N });
+    if (N > 0) add({ id:`a:week:str:${per}`, kind:'str', t:`Streams: ${STREAM_MIN} to ${STREAM_MAX} this week, never 2 days off in a row`, doneAuto: weekLogsAt(s).length >= STREAM_MIN });
     const com = rampOn('com', s);
     if (com > 0 && N > 0) add({ id:`a:week:com:${per}`, kind:'com', t:`Community streams: ${com} of those ${N}`, doneAuto: weekLogsAt(s).filter(x => x.t === 'C').length >= com });
     const job = rampOn('job', s);
@@ -2240,20 +2310,18 @@ function lastLoggedDay(today) {                                   // the most re
   for (let i = 1; i <= 120; i++) { const d = fromIdx(toIdx(today) - i); if (d < START) break; if (dayLogged(d)) return d; }
   return null;
 }
-function taskStreak(today) {
-  const ti = toIdx(today), s0 = toIdx(START); let cur = 0, best = 0, run = 0;
-  for (let i = dayChecked(today) ? 0 : 1; ti - i >= s0 && dayChecked(fromIdx(ti - i)); i++) cur++;
-  for (let k = s0; k <= ti; k++) { if (dayChecked(fromIdx(k))) { run++; best = Math.max(best, run); } else run = 0; }
-  return { cur, best };
-}
-function streamWeeks(today) {                                     // weeks in a row (before this one) that met the weekly stream target
-  const mon = weekStart(toIdx(today)), first = fromIdx(weekStart(toIdx(START))); let n = 0;
-  for (let w = 1; w <= 26; w++) {
-    const ws = fromIdx(mon - 7 * w); if (ws < first) break;
-    const N = weekTarget(ws); if (N <= 0) continue;
-    if (weekLogsAt(ws).length >= N) n++; else break;
-  }
-  return n;
+function pctStats(today) {                                       // completion percentages (partial progress counts proportionally)
+  const ti = toIdx(today), tv = rampById('ttv'), sStart = tv ? tv.start : START;
+  const win = days => {
+    let planned = 0, done = 0, sN = 0, streamed = 0, bad = 0, n = 0;
+    for (let i = 1; i <= days; i++) {
+      const d = fromIdx(ti - i); if (d < START) break; n++;
+      const di = todayItemsFor(d); planned += di.items.length; done += dayProgress(di, d);
+      if (d >= sStart) { sN++; if (streamsOn(d).length) streamed++; else if (streamsOn(fromIdx(toIdx(d) - 1)).length === 0) bad++; }
+    }
+    return { n, task: planned ? done / planned : null, sN, stream: sN ? streamed / sN : null, rule: sN ? 1 - bad / sN : null };
+  };
+  return { w7: win(7), w30: win(30) };
 }
 function dayXp(d) {
   const out = {}, L = state.logs[d], D = state.plan.done[d];
@@ -2292,7 +2360,7 @@ function wzYesterday() {
   h += `<div><b>${esc(dayLabel(Y))}</b> <span class="muted small">${gap === 0 ? '(yesterday)' : '(last logged day)'}${en != null ? ' · energy ' + en : ''}</span></div>
     <div class="barrow" style="margin-top:8px">${bar(di.items.length ? done.length / di.items.length : 0)}<span class="muted">${done.length}/${di.items.length} planned tasks</span></div>`;
   if (left.length) h += `<div class="muted small" style="margin-top:6px">Not done: ${left.slice(0, 6).map(x => esc(x.t)).join(' · ')}${left.length > 6 ? ` · +${left.length - 6} more` : ''}</div>`;
-  h += `<h3>Streams</h3><div>${sl.length ? `Logged ${sl.length}: ${sl.map(x => `${esc(x.t)} on ${esc(x.p)}`).join(', ')}` : 'None logged that day'}${N > 0 ? ` <span class="muted small">· that week ${weekLogsAt(fromIdx(weekStart(toIdx(Y)))).length}/${N}</span>` : ''}</div>`;
+  h += `<h3>Streams</h3><div>${sl.length ? `Logged ${sl.length}: ${sl.map(x => `${esc(x.t)} on ${esc(x.p)}`).join(', ')}` : 'None logged that day'}${N > 0 ? ` <span class="muted small">· that week ${weekLogsAt(fromIdx(weekStart(toIdx(Y)))).length} (3–5 is the target)</span>` : ''}</div>`;
   if (ms.length) h += `<h3>Milestones due</h3>` + ms.map(m => `<div>${m.done ? '✓' : '○'} ${esc(m.t)}</div>`).join('');
   if (gls.length) h += `<h3>Goals due</h3>` + gls.map(g => `<div>${g.done ? '✓' : '○'} ${esc(g.t)}</div>`).join('');
   return h;
@@ -2305,11 +2373,12 @@ function wzStand() {
     return `<div class="rrow"><span><b>${esc(b.name)}</b> <span class="muted">Lv ${i.level}</span>${i.level > before ? ' <span class="pill must">⬆ level up</span>' : ''}</span>
       <span style="flex:1;max-width:150px">${bar(i.frac, 'thin')}</span><span class="muted small" style="min-width:64px;text-align:right">${mv > 0 ? '+' + Math.round(mv) + ' XP' : '–'}</span></div>`;
   }).join('');
-  const ts = taskStreak(today), sw = streamWeeks(today), N = weekTarget(fromIdx(weekStart(ti)));
+  const pc = pctStats(today), P = v => v == null ? '–' : Math.round(v * 100) + '%';
+  const row = (label, k) => `<div class="rrow"><span>${label}</span><span><b>${P(pc.w7[k])}</b> <span class="muted small">last 7 days</span> · <b>${P(pc.w30[k])}</b> <span class="muted small">last 30</span></span></div>`;
   return `<div class="muted small" style="margin-bottom:6px">${Y ? `XP since ${Y === fromIdx(ti - 1) ? 'yesterday' : esc(short(Y))}, today included.` : 'Nothing logged yet.'}</div>${rows}
-    <h3>Streaks</h3>
-    <div>Task streak: <b>${ts.cur}</b> day${ts.cur === 1 ? '' : 's'} <span class="muted small">· best ${ts.best} (a day with at least one task checked or stream logged)</span></div>
-    <div style="margin-top:4px">Stream target met: <b>${sw}</b> week${sw === 1 ? '' : 's'} in a row ${N > 0 ? `<span class="muted small">· this week ${weekLogsAt(fromIdx(weekStart(ti))).length}/${N}</span>` : ''}</div>`;
+    <h3>How often I got it done</h3>
+    ${row('Planned tasks completed', 'task')}${row('Days I streamed', 'stream')}${row('Days I kept the “never 2 off in a row” rule', 'rule')}
+    <div class="muted small" style="margin-top:6px">Unlogged days count as not done. Partly finished tasks count in proportion.</div>`;
 }
 function wzDocket() {
   const today = todayStr(), ti = toIdx(today), P = state.plan, rec = state.logs[today], en = rec ? rec.energy : null, dd = mwPeek(today) || {};
@@ -2567,7 +2636,7 @@ function tlDetail() {
     return `<div class="pbox"><h3 style="margin-top:0">${esc(Q.label)} · ${esc(md(Q.s))} – ${esc(md(Q.e))}</h3>
       ${goalsIn.length ? `<div>Goal in this quarter: ${goalsIn.map(g => `<b>${esc(g.label)}</b>`).join(', ')}</div>` : ''}
       ${restWeeks().filter(w => w.e >= Q.s && w.s <= Q.e).length ? `<div>Rest weeks: ${restWeeks().filter(w => w.e >= Q.s && w.s <= Q.e).map(w => `<b>${esc(md(w.s))} – ${esc(md(w.e))}</b>`).join(', ')}</div>` : ''}
-      <div class="muted">Streams per week: ${weekTarget(mon0)} → ${weekTarget(mon1)} (TikTok ${rampOn('tt', mon0)} → ${rampOn('tt', mon1)}, Twitch ${rampOn('ttv', mon0)} → ${rampOn('ttv', mon1)})</div>
+      <div class="muted">Streams per week (planned, 3 to 5 rule): ${weekTarget(mon0)} → ${weekTarget(mon1)} (ramps before the cap: TikTok ${rampOn('tt', mon0)} → ${rampOn('tt', mon1)}, Twitch ${rampOn('ttv', mon0)} → ${rampOn('ttv', mon1)})</div>
       <h3>Month focus</h3>${months.map(mm => { const k = `${mm.y}-${pad(mm.m + 1)}`; return `<div class="inl"><b style="min-width:110px">${esc(monthName(mm.y, mm.m))}</b><input style="flex:1;min-width:140px" value="${esc(P.mf[k] || '')}" placeholder="Focus for the month" data-pc="mf" data-k="${k}"></div>`; }).join('')}
       <h3>What the ramps are doing</h3>${rampRows}
       <h3>Milestones (${ms.length})</h3>${ms.map(msRow).join('') || '<div class="muted">None yet.</div>'}
@@ -2763,6 +2832,7 @@ document.addEventListener('click', async e => {
         if (on) delete m[key]; else m[key] = it.branch;
         if (!Object.keys(m).length) delete P.done[t];
       }
+      if (P.pt && P.pt[t]) { delete P.pt[t][key]; if (!Object.keys(P.pt[t]).length) delete P.pt[t]; }
       save(); renderAll(); announce(before, ''); break;
     }
     case 'swapday': { const o = flipAB(dayAB(d)); if (o === parityAB(d)) delete P.dayov[d]; else P.dayov[d] = o; save(); renderAll(); break; }
@@ -2811,6 +2881,7 @@ document.addEventListener('click', async e => {
     case 'wzline': wzPickLine(); break;
     case 'wzcedit': WZ.edit = !WZ.edit; renderCompass(); break;
     case 'wzmore': WZ.more += 30; renderCompass(); break;
+    case 'ptog': togglePart(t, el.dataset.k, Number(el.dataset.i)); break;
     case 'gview': GV.lv = el.dataset.k; try { localStorage.setItem('skilltree.gv', GV.lv); } catch (x) {} renderGoals(); break;
     case 'gnav': GV.per[GV.lv] = gShift(GV.lv, gPer(GV.lv), Number(el.dataset.n)); renderGoals(); break;
     case 'gnow': delete GV.per[GV.lv]; renderGoals(); break;
